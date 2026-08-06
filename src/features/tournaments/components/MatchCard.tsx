@@ -5,6 +5,7 @@ import { useLanguage } from '../../../contexts/LanguageContext';
 import { SpotlightCard } from '../../../components/ui/SpotlightCard';
 import { Check, Edit2, FileText, Lock, Share2, Trophy } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { getPublicAppUrl } from '../../../lib/urls';
 
 interface MatchCardProps {
   match: Match;
@@ -57,7 +58,7 @@ export function MatchCard({
     e.stopPropagation();
     if (!targetShareUrl) return;
 
-    const fullUrl = window.location.origin + targetShareUrl;
+    const fullUrl = getPublicAppUrl(targetShareUrl);
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         await navigator.clipboard.writeText(fullUrl);

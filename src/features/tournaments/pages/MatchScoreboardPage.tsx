@@ -9,6 +9,7 @@ import { BOUNDS } from '../../../../shared/tournaments/contracts';
 import { DigitalScore } from '../components/DigitalScore';
 import { ScoreConfirmDialog } from '../components/ScoreConfirmDialog';
 import { InvalidationModal } from '../components/InvalidationModal';
+import { getPublicAppUrl } from '../../../lib/urls';
 
 type Mode = 'admin' | 'public';
 
@@ -165,7 +166,7 @@ export function MatchScoreboardPage({ mode }: MatchScoreboardPageProps) {
     const publicPath = mode === 'admin' && adminDto?.publicUrl
       ? `${adminDto.publicUrl}/matches/${matchId}`
       : `/tournaments/view/${publicToken}/matches/${matchId}`;
-    const urlToCopy = window.location.origin + publicPath;
+    const urlToCopy = getPublicAppUrl(publicPath);
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         await navigator.clipboard.writeText(urlToCopy);

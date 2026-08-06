@@ -2,6 +2,7 @@ import { useState, useRef } from 'react';
 import { useLanguage } from '../../../contexts/LanguageContext';
 import { SpotlightCard } from '../../../components/ui/SpotlightCard';
 import { Copy, Check, ShieldAlert, Eye, Key } from 'lucide-react';
+import { getPublicAppUrl } from '../../../lib/urls';
 
 interface ShareLinksProps {
   adminUrl?: string;
@@ -18,8 +19,8 @@ export function ShareLinks({ adminUrl, publicUrl }: ShareLinksProps) {
   const adminInputRef = useRef<HTMLInputElement>(null);
   const publicInputRef = useRef<HTMLInputElement>(null);
 
-  const fullAdminUrl = adminUrl ? window.location.origin + adminUrl : '';
-  const fullPublicUrl = window.location.origin + publicUrl;
+  const fullAdminUrl = adminUrl ? getPublicAppUrl(adminUrl) : '';
+  const fullPublicUrl = getPublicAppUrl(publicUrl);
 
   const copyToClipboard = async (text: string, isAdmin: boolean) => {
     const inputRef = isAdmin ? adminInputRef : publicInputRef;
