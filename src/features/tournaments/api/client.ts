@@ -1,5 +1,6 @@
 import {
   CreateTournamentInput,
+  CreateMosconiCupInput,
   CreateTournamentResponseData,
   AdminTournamentDto,
   PublicTournamentDto,
@@ -74,6 +75,15 @@ export async function createTournament(
   return request<CreateTournamentResponseData>('/api/tournaments', {
     method: 'POST',
     body: JSON.stringify(input),
+  });
+}
+
+export async function createMosconiCup(
+  input: CreateMosconiCupInput
+): Promise<ApiResponse<CreateTournamentResponseData>> {
+  return request<CreateTournamentResponseData>('/api/tournaments', {
+    method: 'POST',
+    body: JSON.stringify({ ...input, format: 'mosconi_cup' }),
   });
 }
 

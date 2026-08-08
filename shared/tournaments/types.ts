@@ -1,13 +1,34 @@
-export type TournamentFormat = 'single_elimination' | 'double_elimination' | 'round_robin';
+export type TournamentFormat = 'single_elimination' | 'double_elimination' | 'round_robin' | 'mosconi_cup';
 export type EntrantType = 'individual' | 'team';
 export type TournamentStatus = 'draft' | 'active' | 'completed';
 export type MatchState = 'blocked' | 'ready' | 'draft' | 'completed' | 'bye';
-export type BracketSide = 'winners' | 'losers' | 'grand_final' | 'round_robin';
+export type BracketSide = 'winners' | 'losers' | 'grand_final' | 'round_robin' | 'mosconi_cup';
 
 export type MatchSource =
   | { type: 'seed'; seed: number }
   | { type: 'match_winner'; matchId: string }
   | { type: 'match_loser'; matchId: string };
+
+export type MosconiMatchType = 'team_battle' | 'doubles' | 'singles';
+
+export interface MosconiSubMatch {
+  id: string;
+  playerA: string;
+  playerB: string;
+  winner: 'a' | 'b' | null;
+  state: 'ready' | 'completed';
+}
+
+export interface MosconiMatchMeta {
+  matchType: MosconiMatchType;
+  playersA: string[];
+  playersB: string[];
+  subMatches?: MosconiSubMatch[];
+}
+
+export interface MosconiCupConfig {
+  targetScore: number;
+}
 
 export interface Tournament {
   id: string;
@@ -19,6 +40,7 @@ export interface Tournament {
   version: number;
   createdAt: string;
   updatedAt: string;
+  mosconiConfig?: MosconiCupConfig;
 }
 
 export interface Entrant {
@@ -45,6 +67,7 @@ export interface Match {
   winnerId: string | null;
   state: MatchState;
   privateNote: string | null;
+  mosconiMeta?: MosconiMatchMeta;
 }
 
 export interface TournamentAggregate {

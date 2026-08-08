@@ -7,6 +7,8 @@ import { calculateRoundRobinStandings } from '../../shared/tournaments/standings
 import { validateScoreForCompletion, applyMatchCommand } from '../../shared/tournaments/progressMatches';
 import { reconcileAggregateEntrants } from '../../shared/tournaments/invalidation';
 
+import { generateMosconiCupMatches } from '../../shared/tournaments/generateMosconiCup';
+
 function makeEntrants(count: number): Entrant[] {
   return Array.from({ length: count }, (_, i) => ({
     id: `e-${i + 1}`,
@@ -204,6 +206,193 @@ describe('Tournament Engines — Phase 2 Fixture Matrix', () => {
 
       const preview = reconcileAggregateEntrants(res.aggregate, swappedEntrants);
       expect(preview.invalidatedMatchIds.length).toBeGreaterThan(0);
+    });
+  });
+
+  describe('Mosconi Cup Engine', () => {
+    const teamA: Entrant = { id: 'e-1', tournamentId: 't-mosconi', seed: 1, name: 'Team Europe', roster: ['A1', 'A2', 'A3', 'A4', 'A5'] };
+    const teamB: Entrant = { id: 'e-2', tournamentId: 't-mosconi', seed: 2, name: 'Team USA', roster: ['B1', 'B2', 'B3', 'B4', 'B5'] };
+    const entrants = [teamA, teamB];
+
+    it('generates Mosconi Cup matches correctly', () => {
+      const matchConfigs = [
+        { matchType: 'team_battle' as const, bestOf: 5, playersA: teamA.roster, playersB: teamB.roster },
+        { matchType: 'doubles' as const, bestOf: 5, playersA: ['A1', 'A2'], playersB: ['B1', 'B2'] },
+        { matchType: 'singles' as const, bestOf: 5, playersA: ['A3'], playersB: ['B3'] },
+      ];
+
+      const matches = generateMosconiCupMatches('t-mosconi', entrants, matchConfigs);
+      expect(matches.length).toBe(3);
+      expect(matches[0].mosconiMeta?.matchType).toBe('team_battle');
+      expect(matches[0].mosconiMeta?.subMatches?.length).toBe(5);
+      expect(matches[1].mosconiMeta?.matchType).toBe('doubles');
+      expect(matches[2].mosconiMeta?.matchType).toBe('singles');
+    });
+
+    it('auto-completes team battle match when 3 sub-matches are won', () => {
+      const matchConfigs = [
+        { matchType: 'team_battle' as const, bestOf: 5, playersA: teamA.roster, playersB: teamB.roster },
+      ];
+      const matches = generateMosconiCupMatches('t-mosconi', entrants, matchConfigs);
+
+      let aggregate = {
+        tournament: {
+          id: 't-mosconi',
+          name: 'Mosconi Cup 2026',
+          format: 'mosconi_cup' as const,
+          entrantType: 'team' as const,
+          status: 'active' as const,
+          defaultBestOf: 5,
+          version: 1,
+          createdAt: '',
+          updatedAt: '',
+          mosconiConfig: { targetScore: 3 },
+        },
+        entrants,
+        matches,
+      };
+
+      const subMatches = matches[0].mosconiMeta?.subMatches!;
+      
+      // Complete sub-match 1 (Team A wins)
+      let res = applyMatchCommand(aggregate, matches[0].id, { type: 'completeMosconiSubMatch', subMatchId: subMatches[0].id, winner: 'a' });
+      if ('error' in res) throw new Error('submatch failed');
+      expect(res.aggregate.matches[0].state).toBe('draft');
+
+      // Complete sub-match 2 (Team A wins)
+      res = applyMatchCommand(res.aggregate, matches[0].id, { type: 'completeMosconiSubMatch', subMatchId: subMatches[1].id, winner: 'a' });
+      if ('error' in res) throw new Error('submatch failed');
+      expect(res.aggregate.matches[0].state).toBe('draft');
+
+      // Complete sub-match 3 (Team A wins -> 3 wins total)
+      res = applyMatchCommand(res.aggregate, matches[0].id, { type: 'completeMosconiSubMatch', subMatchId: subMatches[2].id, winner: 'a' });
+      if ('error' in res) throw new Error('submatch failed');
+      expect(res.aggregate.matches[0].state).toBe('completed');
+      expect(res.aggregate.matches[0].winnerId).toBe(teamA.id);
+    });
+
+    it('completes tournament when team reaches target score', () => {
+      const matchConfigs = [
+        { matchType: 'singles' as const, bestOf: 3, playersA: ['A1'], playersB: ['B1'] },
+        { matchType: 'singles' as const, bestOf: 3, playersA: ['A2'], playersB: ['B2'] },
+      ];
+      const matches = generateMosconiCupMatches('t-mosconi', entrants, matchConfigs);
+
+      let aggregate = {
+        tournament: {
+          id: 't-mosconi',
+          name: 'Mosconi Cup 2026',
+          format: 'mosconi_cup' as const,
+          entrantType: 'team' as const,
+          status: 'active' as const,
+          defaultBestOf: 3,
+          version: 1,
+          createdAt: '',
+          updatedAt: '',
+          mosconiConfig: { targetScore: 2 },
+        },
+        entrants,
+        matches,
+      };
+
+      // Match 1: Team A wins 2-0
+      let res = applyMatchCommand(aggregate, matches[0].id, { type: 'completeResult', scoreA: 2, scoreB: 0 });
+      if ('error' in res) throw new Error('match 1 failed');
+      expect(res.aggregate.tournament.status).toBe('active');
+
+      // Match 2: Team A wins 2-0 -> Team A reaches targetScore (2 points)
+      res = applyMatchCommand(res.aggregate, matches[1].id, { type: 'completeResult', scoreA: 2, scoreB: 0 });
+      if ('error' in res) throw new Error('match 2 failed');
+      expect(res.aggregate.tournament.status).toBe('completed');
+    });
+
+    it('rejects generateMosconiCupMatches with less than 2 entrants or even subMatchCount', () => {
+      expect(() => generateMosconiCupMatches('t-1', [], [])).toThrow('Mosconi Cup requires at least 2 entrants');
+      expect(() => generateMosconiCupMatches('t-1', [entrants[0]], [])).toThrow('Mosconi Cup requires at least 2 entrants');
+      expect(() =>
+        generateMosconiCupMatches('t-1', entrants, [
+          { matchType: 'team_battle', bestOf: 5, playersA: ['A1', 'A2'], playersB: ['B1', 'B2'] },
+        ])
+      ).toThrow('Team battle subMatchCount must be an odd positive number');
+    });
+
+    it('prevents updateMosconiPlayers on completed match and deep-copies mosconiMeta', () => {
+      const matchConfigs = [{ matchType: 'singles' as const, bestOf: 3, playersA: ['A1'], playersB: ['B1'] }];
+      const matches = generateMosconiCupMatches('t-m', entrants, matchConfigs);
+
+      const aggregate = {
+        tournament: {
+          id: 't-m',
+          name: 'Mosconi',
+          format: 'mosconi_cup' as const,
+          entrantType: 'team' as const,
+          status: 'active' as const,
+          defaultBestOf: 3,
+          version: 1,
+          createdAt: '',
+          updatedAt: '',
+        },
+        entrants,
+        matches,
+      };
+
+      // Apply updateMosconiPlayers
+      const res = applyMatchCommand(aggregate, matches[0].id, {
+        type: 'updateMosconiPlayers',
+        playersA: ['A1_new'],
+        playersB: ['B1_new'],
+      });
+      if ('error' in res) throw new Error('update failed');
+      // Original aggregate must NOT be mutated
+      expect(aggregate.matches[0].mosconiMeta?.playersA[0]).toBe('A1');
+
+      // Complete result
+      const completedRes = applyMatchCommand(res.aggregate, matches[0].id, { type: 'completeResult', scoreA: 2, scoreB: 0 });
+      if ('error' in completedRes) throw new Error('completion failed');
+
+      // Try updating players on completed match -> must fail
+      const updateCompleted = applyMatchCommand(completedRes.aggregate, matches[0].id, {
+        type: 'updateMosconiPlayers',
+        playersA: ['A1_fail'],
+        playersB: ['B1_fail'],
+      });
+      expect('error' in updateCompleted).toBe(true);
+      if ('error' in updateCompleted) {
+        expect(updateCompleted.error.code).toBe('MATCH_NOT_READY');
+      }
+    });
+
+    it('recomputes parent match state to ready when clearMosconiSubMatch clears all sub-match scores', () => {
+      const matchConfigs = [{ matchType: 'team_battle' as const, bestOf: 5, playersA: ['A1', 'A2', 'A3'], playersB: ['B1', 'B2', 'B3'] }];
+      const matches = generateMosconiCupMatches('t-sub', entrants, matchConfigs);
+      const aggregate = {
+        tournament: {
+          id: 't-sub',
+          name: 'Mosconi',
+          format: 'mosconi_cup' as const,
+          entrantType: 'team' as const,
+          status: 'active' as const,
+          defaultBestOf: 3,
+          version: 1,
+          createdAt: '',
+          updatedAt: '',
+        },
+        entrants,
+        matches,
+      };
+      const subMatches = matches[0].mosconiMeta?.subMatches!;
+
+      // Complete one submatch -> state becomes draft
+      let res = applyMatchCommand(aggregate, matches[0].id, { type: 'completeMosconiSubMatch', subMatchId: subMatches[0].id, winner: 'a' });
+      if ('error' in res) throw new Error('submatch failed');
+      expect(res.aggregate.matches[0].state).toBe('draft');
+
+      // Clear that submatch -> scores become 0-0 -> state becomes ready
+      res = applyMatchCommand(res.aggregate, matches[0].id, { type: 'clearMosconiSubMatch', subMatchId: subMatches[0].id });
+      if ('error' in res) throw new Error('clear submatch failed');
+      expect(res.aggregate.matches[0].state).toBe('ready');
+      expect(res.aggregate.matches[0].scoreA).toBe(0);
+      expect(res.aggregate.matches[0].scoreB).toBe(0);
     });
   });
 });

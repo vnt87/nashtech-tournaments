@@ -55,6 +55,7 @@ describe('Tournament Creation & Navigation — Phase 6 & 7', () => {
     render(<TestLanding />);
 
     fireEvent.click(await screen.findByRole('button', { name: /Create Tournament|Tạo Giải Đấu/i }));
+    fireEvent.click(await screen.findByText(/Standard Tournament|Giải đấu thông thường/i));
 
     const nameInput = screen.getByPlaceholderText(/Friday Club Cup|Giải Bi-a Thứ 6/i);
     fireEvent.change(nameInput, { target: { value: 'Sunday Showdown' } });
@@ -73,6 +74,7 @@ describe('Tournament Creation & Navigation — Phase 6 & 7', () => {
     vi.spyOn(global, 'fetch').mockResolvedValue(new Response(JSON.stringify({ data: { tournaments: [] }, version: 1 }), { status: 200 }));
     render(<TestLanding />);
     fireEvent.click(await screen.findByRole('button', { name: /Create Tournament|Tạo Giải Đấu/i }));
+    fireEvent.click(await screen.findByText(/Standard Tournament|Giải đấu thông thường/i));
 
     const backdrop = screen.getByTestId('modal-backdrop');
     expect(backdrop).toHaveClass('fixed', 'top-0', 'h-[100dvh]', 'w-screen');

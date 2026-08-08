@@ -1,4 +1,4 @@
-import { TournamentFormat, EntrantType, TournamentAggregate, Entrant, StandingsRow, MatchState, BracketSide } from './types';
+import { TournamentFormat, EntrantType, TournamentAggregate, Entrant, StandingsRow, MatchState, BracketSide, MosconiMatchType, MosconiMatchMeta } from './types';
 
 export const BOUNDS = {
   MIN_ENTRANTS: 2,
@@ -59,6 +59,23 @@ export interface CreateTournamentInput {
   managementPassphrase?: string;
 }
 
+export interface CreateMosconiCupMatchInput {
+  matchType: MosconiMatchType;
+  bestOf: number;
+  playersA: string[];
+  playersB: string[];
+}
+
+export interface CreateMosconiCupInput {
+  format: 'mosconi_cup';
+  name: string;
+  targetScore: number;
+  teamA: { name: string; players: string[] };
+  teamB: { name: string; players: string[] };
+  matches: CreateMosconiCupMatchInput[];
+  managementPassphrase?: string;
+}
+
 export interface TournamentSummary {
   id: string;
   publicId: string;
@@ -102,6 +119,7 @@ export interface PublicMatch {
   scoreB: number | null;
   winnerId: string | null;
   state: MatchState;
+  mosconiMeta?: MosconiMatchMeta;
 }
 
 export interface PublicTournamentDto {
@@ -124,7 +142,10 @@ export type MatchCommand =
   | { type: 'completeResult'; scoreA: number; scoreB: number; winnerId?: string | null }
   | { type: 'clearResult' }
   | { type: 'updatePrivateNote'; note: string | null }
-  | { type: 'overrideBestOf'; bestOf: number };
+  | { type: 'overrideBestOf'; bestOf: number }
+  | { type: 'completeMosconiSubMatch'; subMatchId: string; winner: 'a' | 'b' }
+  | { type: 'clearMosconiSubMatch'; subMatchId: string }
+  | { type: 'updateMosconiPlayers'; playersA: string[]; playersB: string[] };
 
 export type AggregateCommand =
   | { type: 'updateEntrants'; entrants: CreateEntrantInput[] }

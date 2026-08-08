@@ -37,6 +37,7 @@ export function BracketBoard({
     losers: 2,
     grand_final: 3,
     round_robin: 4,
+    mosconi_cup: 5,
   };
   const sortedMatches = [...matches].sort((a, b) => {
     const sideA = sidePriority[a.side] || 99;

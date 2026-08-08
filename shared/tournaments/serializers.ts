@@ -14,6 +14,7 @@ export function toPublicMatch(match: TournamentAggregate['matches'][0]): PublicM
     scoreB: match.scoreB,
     winnerId: match.winnerId,
     state: match.state,
+    ...(match.mosconiMeta ? { mosconiMeta: match.mosconiMeta } : {}),
   };
 }
 

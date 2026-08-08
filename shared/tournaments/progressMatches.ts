@@ -53,7 +53,24 @@ export function applyMatchCommand(
   matchId: string,
   command: MatchCommand
 ): { aggregate: TournamentAggregate; invalidatedMatchIds: string[] } | ApiError {
-  const matchMap = new Map<string, Match>(aggregate.matches.map((m) => [m.id, { ...m }]));
+  const matchMap = new Map<string, Match>(
+    aggregate.matches.map((m) => [
+      m.id,
+      {
+        ...m,
+        mosconiMeta: m.mosconiMeta
+          ? {
+              ...m.mosconiMeta,
+              playersA: [...m.mosconiMeta.playersA],
+              playersB: [...m.mosconiMeta.playersB],
+              subMatches: m.mosconiMeta.subMatches
+                ? m.mosconiMeta.subMatches.map((s) => ({ ...s }))
+                : undefined,
+            }
+          : undefined,
+      },
+    ])
+  );
   const targetMatch = matchMap.get(matchId);
 
   if (!targetMatch) {
@@ -151,14 +168,118 @@ export function applyMatchCommand(
       targetMatch.state = 'completed';
       break;
     }
+    case 'completeMosconiSubMatch': {
+      if (!targetMatch.mosconiMeta || targetMatch.mosconiMeta.matchType !== 'team_battle') {
+        return { error: { code: 'INVALID_INPUT', message: 'This match does not have sub-matches' } };
+      }
+      if (targetMatch.state === 'completed') {
+        return { error: { code: 'MATCH_NOT_READY', message: 'Cannot modify a completed match' } };
+      }
+      const subMatches = targetMatch.mosconiMeta.subMatches || [];
+      const subMatch = subMatches.find((s) => s.id === command.subMatchId);
+      if (!subMatch) {
+        return { error: { code: 'TOURNAMENT_NOT_FOUND', message: `Sub-match ${command.subMatchId} not found` } };
+      }
+      subMatch.winner = command.winner;
+      subMatch.state = 'completed';
+
+      // Check if team battle auto-completes
+      const winsA = subMatches.filter((s) => s.winner === 'a').length;
+      const winsB = subMatches.filter((s) => s.winner === 'b').length;
+      const needed = Math.floor(subMatches.length / 2) + 1;
+      targetMatch.scoreA = winsA;
+      targetMatch.scoreB = winsB;
+
+      if (winsA >= needed || winsB >= needed) {
+        targetMatch.state = 'completed';
+        targetMatch.winnerId = winsA >= needed ? targetMatch.entrantAId : targetMatch.entrantBId;
+      } else {
+        targetMatch.state = 'draft';
+      }
+      break;
+    }
+    case 'clearMosconiSubMatch': {
+      if (!targetMatch.mosconiMeta || targetMatch.mosconiMeta.matchType !== 'team_battle') {
+        return { error: { code: 'INVALID_INPUT', message: 'This match does not have sub-matches' } };
+      }
+      const clearSubMatches = targetMatch.mosconiMeta.subMatches || [];
+      const clearSub = clearSubMatches.find((s) => s.id === command.subMatchId);
+      if (!clearSub) {
+        return { error: { code: 'TOURNAMENT_NOT_FOUND', message: `Sub-match ${command.subMatchId} not found` } };
+      }
+
+      // If the parent was completed, we need to re-open it
+      const wasCompleted = targetMatch.state === 'completed';
+      clearSub.winner = null;
+      clearSub.state = 'ready';
+
+      const clearedWinsA = clearSubMatches.filter((s) => s.winner === 'a').length;
+      const clearedWinsB = clearSubMatches.filter((s) => s.winner === 'b').length;
+      targetMatch.scoreA = clearedWinsA;
+      targetMatch.scoreB = clearedWinsB;
+      targetMatch.state = clearedWinsA === 0 && clearedWinsB === 0 ? 'ready' : 'draft';
+
+      if (wasCompleted) {
+        targetMatch.winnerId = null;
+        invalidatedMatchIds.push(targetMatch.id);
+      }
+      break;
+    }
+    case 'updateMosconiPlayers': {
+      if (!targetMatch.mosconiMeta) {
+        return { error: { code: 'INVALID_INPUT', message: 'This match does not have Mosconi metadata' } };
+      }
+      if (targetMatch.state === 'completed') {
+        return { error: { code: 'MATCH_NOT_READY', message: 'Cannot modify a completed match' } };
+      }
+      targetMatch.mosconiMeta.playersA = command.playersA;
+      targetMatch.mosconiMeta.playersB = command.playersB;
+
+      // Update sub-match player names if it's a team battle
+      if (targetMatch.mosconiMeta.matchType === 'team_battle' && targetMatch.mosconiMeta.subMatches) {
+        for (let i = 0; i < targetMatch.mosconiMeta.subMatches.length; i++) {
+          if (command.playersA[i] !== undefined) {
+            targetMatch.mosconiMeta.subMatches[i].playerA = command.playersA[i];
+          }
+          if (command.playersB[i] !== undefined) {
+            targetMatch.mosconiMeta.subMatches[i].playerB = command.playersB[i];
+          }
+        }
+      }
+      break;
+    }
   }
 
   // Propagate downstream winner/loser outputs in the match DAG
-  propagateMatchOutputs(matchMap, targetMatch.id, invalidatedMatchIds);
+  // (Not used for mosconi_cup — no bracket DAG)
+  if (aggregate.tournament.format !== 'mosconi_cup') {
+    propagateMatchOutputs(matchMap, targetMatch.id, invalidatedMatchIds);
+  }
 
   const updatedMatches = Array.from(matchMap.values());
-  const allCompleted = updatedMatches.every((m) => m.state === 'completed' || m.state === 'bye');
-  const status = allCompleted ? 'completed' : 'active';
+
+  // Determine tournament status
+  let status: 'active' | 'completed' = 'active';
+  if (aggregate.tournament.format === 'mosconi_cup' && aggregate.tournament.mosconiConfig) {
+    // Mosconi Cup: first to target score wins
+    const targetScore = aggregate.tournament.mosconiConfig.targetScore;
+    const teamAId = aggregate.entrants[0]?.id;
+    const teamBId = aggregate.entrants[1]?.id;
+    let teamAPoints = 0;
+    let teamBPoints = 0;
+    for (const m of updatedMatches) {
+      if (m.state === 'completed' && m.winnerId) {
+        if (m.winnerId === teamAId) teamAPoints++;
+        else if (m.winnerId === teamBId) teamBPoints++;
+      }
+    }
+    if (teamAPoints >= targetScore || teamBPoints >= targetScore) {
+      status = 'completed';
+    }
+  } else {
+    const allCompleted = updatedMatches.every((m) => m.state === 'completed' || m.state === 'bye');
+    status = allCompleted ? 'completed' : 'active';
+  }
 
   return {
     aggregate: {

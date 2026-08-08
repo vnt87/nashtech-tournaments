@@ -1,7 +1,7 @@
 import { D1Database } from '@cloudflare/workers-types';
-import { createTournamentService, listTournamentsService } from '../../_shared/tournaments/service';
+import { createTournamentService, createMosconiCupService, listTournamentsService } from '../../_shared/tournaments/service';
 import { jsonSuccess, jsonError } from '../../_shared/tournaments/responses';
-import { CreateTournamentInput } from '../../../shared/tournaments/contracts';
+import { CreateTournamentInput, CreateMosconiCupInput } from '../../../shared/tournaments/contracts';
 
 interface Env {
   TOURNAMENT_DB: D1Database;
@@ -32,7 +32,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     return jsonError('UNSUPPORTED_COMMAND', 'Method not allowed', 405);
   }
 
-  let payload: CreateTournamentInput;
+  let payload: any;
   try {
     const rawText = await context.request.text();
     if (!rawText || !rawText.trim()) {
@@ -44,7 +44,16 @@ export const onRequest: PagesFunction<Env> = async (context) => {
   }
 
   try {
-    const result = await createTournamentService(context.env.TOURNAMENT_DB, payload);
+    // Route based on format field
+    if (payload.format === 'mosconi_cup') {
+      const result = await createMosconiCupService(context.env.TOURNAMENT_DB, payload as CreateMosconiCupInput);
+      if ('error' in result) {
+        return jsonError(result.error.code, result.error.message, 422, result.error.fields);
+      }
+      return jsonSuccess(result.data, result.version, 201);
+    }
+
+    const result = await createTournamentService(context.env.TOURNAMENT_DB, payload as CreateTournamentInput);
 
     if ('error' in result) {
       return jsonError(result.error.code, result.error.message, 422, result.error.fields);

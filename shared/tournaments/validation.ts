@@ -1,4 +1,4 @@
-import { BOUNDS, CreateTournamentInput, CreateEntrantInput, ApiErrorCode } from './contracts';
+import { BOUNDS, CreateTournamentInput, CreateEntrantInput, ApiErrorCode, CreateMosconiCupInput } from './contracts';
 import { EntrantType } from './types';
 
 export interface ValidationResult {
@@ -144,4 +144,88 @@ export function validateCreateTournamentInput(input: CreateTournamentInput): Val
   }
 
   return validateEntrantsList(input.entrants, input.entrantType);
+}
+
+export function validateCreateMosconiCupInput(input: CreateMosconiCupInput): ValidationResult {
+  const nameVal = validateTournamentName(input.name);
+  if (!nameVal.valid) return nameVal;
+
+  if (input.managementPassphrase) {
+    const passphraseVal = validateManagementPassphrase(input.managementPassphrase);
+    if (!passphraseVal.valid) return passphraseVal;
+  }
+
+  // Target score
+  if (!input.targetScore || !Number.isInteger(input.targetScore) || input.targetScore < 1 || input.targetScore > 20) {
+    return { valid: false, code: 'INVALID_INPUT', message: 'Target score must be an integer between 1 and 20' };
+  }
+
+  // Team A validation
+  if (!input.teamA || !input.teamA.name?.trim()) {
+    return { valid: false, code: 'INVALID_INPUT', message: 'Team A name is required' };
+  }
+  if (!input.teamA.players || input.teamA.players.length !== 5) {
+    return { valid: false, code: 'INVALID_INPUT', message: 'Team A must have exactly 5 players' };
+  }
+  for (let i = 0; i < input.teamA.players.length; i++) {
+    if (!input.teamA.players[i]?.trim()) {
+      return { valid: false, code: 'INVALID_INPUT', message: `Team A player ${i + 1} name cannot be empty` };
+    }
+  }
+
+  // Team B validation
+  if (!input.teamB || !input.teamB.name?.trim()) {
+    return { valid: false, code: 'INVALID_INPUT', message: 'Team B name is required' };
+  }
+  if (!input.teamB.players || input.teamB.players.length !== 5) {
+    return { valid: false, code: 'INVALID_INPUT', message: 'Team B must have exactly 5 players' };
+  }
+  for (let i = 0; i < input.teamB.players.length; i++) {
+    if (!input.teamB.players[i]?.trim()) {
+      return { valid: false, code: 'INVALID_INPUT', message: `Team B player ${i + 1} name cannot be empty` };
+    }
+  }
+
+  // Matches validation
+  if (!input.matches || input.matches.length === 0) {
+    return { valid: false, code: 'INVALID_INPUT', message: 'At least one match is required' };
+  }
+
+  if (input.targetScore > input.matches.length) {
+    return { valid: false, code: 'INVALID_INPUT', message: 'Target score cannot exceed total number of matches' };
+  }
+
+  const validMatchTypes = ['team_battle', 'doubles', 'singles'];
+  for (let i = 0; i < input.matches.length; i++) {
+    const match = input.matches[i];
+    if (!validMatchTypes.includes(match.matchType)) {
+      return { valid: false, code: 'INVALID_INPUT', message: `Match ${i + 1} has invalid type: ${match.matchType}` };
+    }
+
+    if (!match.playersA || match.playersA.length === 0 || match.playersA.some((p) => !p?.trim())) {
+      return { valid: false, code: 'INVALID_INPUT', message: `Match ${i + 1} player roster for Team A cannot be empty` };
+    }
+    if (!match.playersB || match.playersB.length === 0 || match.playersB.some((p) => !p?.trim())) {
+      return { valid: false, code: 'INVALID_INPUT', message: `Match ${i + 1} player roster for Team B cannot be empty` };
+    }
+
+    if (match.matchType === 'singles' && (match.playersA.length !== 1 || match.playersB.length !== 1)) {
+      return { valid: false, code: 'INVALID_INPUT', message: `Match ${i + 1} singles match must have 1 player per team` };
+    }
+    if (match.matchType === 'doubles' && (match.playersA.length !== 2 || match.playersB.length !== 2)) {
+      return { valid: false, code: 'INVALID_INPUT', message: `Match ${i + 1} doubles match must have 2 players per team` };
+    }
+    if (match.matchType === 'team_battle' && (match.playersA.length !== 5 || match.playersB.length !== 5)) {
+      return { valid: false, code: 'INVALID_INPUT', message: `Match ${i + 1} team battle must have 5 players per team` };
+    }
+
+    if (match.matchType !== 'team_battle') {
+      const bestOfVal = validateBestOf(match.bestOf);
+      if (!bestOfVal.valid) {
+        return { valid: false, code: 'INVALID_INPUT', message: `Match ${i + 1}: ${bestOfVal.message}` };
+      }
+    }
+  }
+
+  return { valid: true };
 }

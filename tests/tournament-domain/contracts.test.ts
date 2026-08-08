@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { TournamentAggregate } from '../../shared/tournaments/types';
-import { validateCreateTournamentInput } from '../../shared/tournaments/validation';
+import { validateCreateTournamentInput, validateCreateMosconiCupInput } from '../../shared/tournaments/validation';
 import { toPublicDto } from '../../shared/tournaments/serializers';
 
 describe('Tournament Domain Contracts & Validation', () => {
@@ -132,5 +132,34 @@ describe('Tournament Domain Contracts & Validation', () => {
     expect(jsonString).not.toContain('adminToken');
     expect(jsonString).not.toContain('admin_token_hash');
     expect(publicDto.matches[0]).not.toHaveProperty('privateNote');
+  });
+
+  it('validates CreateMosconiCupInput for target score and player roster requirements', () => {
+    const validBase = {
+      format: 'mosconi_cup' as const,
+      name: 'Mosconi Test',
+      targetScore: 2,
+      teamA: { name: 'Team A', players: ['A1', 'A2', 'A3', 'A4', 'A5'] },
+      teamB: { name: 'Team B', players: ['B1', 'B2', 'B3', 'B4', 'B5'] },
+      matches: [
+        { matchType: 'singles' as const, bestOf: 3, playersA: ['A1'], playersB: ['B1'] },
+        { matchType: 'singles' as const, bestOf: 3, playersA: ['A2'], playersB: ['B2'] },
+      ],
+      managementPassphrase: 'pass',
+    };
+
+    expect(validateCreateMosconiCupInput(validBase).valid).toBe(true);
+
+    // Reject targetScore > matches length
+    const overTarget = { ...validBase, targetScore: 3 };
+    expect(validateCreateMosconiCupInput(overTarget).valid).toBe(false);
+    expect(validateCreateMosconiCupInput(overTarget).message).toContain('Target score cannot exceed total number of matches');
+
+    // Reject empty match players
+    const emptyPlayers = {
+      ...validBase,
+      matches: [{ matchType: 'singles' as const, bestOf: 3, playersA: [''], playersB: ['B1'] }],
+    };
+    expect(validateCreateMosconiCupInput(emptyPlayers).valid).toBe(false);
   });
 });

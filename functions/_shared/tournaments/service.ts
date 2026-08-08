@@ -1,6 +1,7 @@
 import { D1Database } from '@cloudflare/workers-types';
 import {
   CreateTournamentInput,
+  CreateMosconiCupInput,
   AdminTournamentDto,
   PublicTournamentDto,
   UpdateTournamentRequest,
@@ -12,7 +13,7 @@ import {
   TournamentSummary,
 } from '../../../shared/tournaments/contracts';
 import { TournamentAggregate, Entrant, Match } from '../../../shared/tournaments/types';
-import { validateManagementPassphrase, validateEntrantsList } from '../../../shared/tournaments/validation';
+import { validateManagementPassphrase, validateEntrantsList, validateCreateMosconiCupInput } from '../../../shared/tournaments/validation';
 import { generateCapabilities, generateManagementToken, hashAdminToken, hashPassphrase, verifyPassphrase } from './access';
 import {
   createTournamentRecord,
@@ -28,6 +29,7 @@ import {
 import { generateSingleEliminationMatches } from '../../../shared/tournaments/generateSingleElimination';
 import { generateDoubleEliminationMatches } from '../../../shared/tournaments/generateDoubleElimination';
 import { generateRoundRobinMatches } from '../../../shared/tournaments/generateRoundRobin';
+import { generateMosconiCupMatches } from '../../../shared/tournaments/generateMosconiCup';
 import { validateTournamentName } from '../../../shared/tournaments/validation';
 import { calculateRoundRobinStandings } from '../../../shared/tournaments/standings';
 import { applyMatchCommand } from '../../../shared/tournaments/progressMatches';
@@ -81,6 +83,80 @@ export async function createTournamentService(
       version: 1,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
+    },
+    entrants,
+    matches,
+  };
+
+  const managementPassphraseHash = input.managementPassphrase ? await hashPassphrase(input.managementPassphrase) : null;
+  const managementTokenHash = await hashAdminToken(managementToken);
+
+  await createTournamentRecord(db, {
+    id: tournamentId,
+    public_id: caps.publicId,
+    admin_token_hash: caps.adminTokenHash,
+    management_passphrase_hash: managementPassphraseHash,
+    management_token_hash: managementTokenHash,
+    aggregate,
+  });
+
+  return {
+    data: {
+      tournament: aggregate.tournament,
+      adminToken: caps.adminToken,
+      publicId: caps.publicId,
+      managementToken,
+      adminUrl: `/tournaments/manage/${managementToken}`,
+      publicUrl: `/tournaments/view/${caps.publicId}`,
+    },
+    version: 1,
+  };
+}
+
+export async function createMosconiCupService(
+  db: D1Database,
+  input: CreateMosconiCupInput
+): Promise<{ data: CreateTournamentResponseData & { adminToken: string; publicId: string; managementToken: string }; version: number } | ApiError> {
+  const val = validateCreateMosconiCupInput(input);
+  if (!val.valid) return { error: { code: val.code!, message: val.message! } };
+
+  const caps = await generateCapabilities();
+  const managementToken = await generateManagementToken();
+  const tournamentId = `t_${caps.publicId.slice(0, 12)}`;
+
+  const entrants: Entrant[] = [
+    {
+      id: 'e_1',
+      tournamentId,
+      name: input.teamA.name.trim(),
+      seed: 1,
+      roster: input.teamA.players.map((p) => p.trim()),
+    },
+    {
+      id: 'e_2',
+      tournamentId,
+      name: input.teamB.name.trim(),
+      seed: 2,
+      roster: input.teamB.players.map((p) => p.trim()),
+    },
+  ];
+
+  const matches = generateMosconiCupMatches(tournamentId, entrants, input.matches);
+
+  const aggregate: TournamentAggregate = {
+    tournament: {
+      id: tournamentId,
+      name: input.name.trim(),
+      format: 'mosconi_cup',
+      entrantType: 'team',
+      status: 'active',
+      defaultBestOf: 5,
+      version: 1,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      mosconiConfig: {
+        targetScore: input.targetScore,
+      },
     },
     entrants,
     matches,

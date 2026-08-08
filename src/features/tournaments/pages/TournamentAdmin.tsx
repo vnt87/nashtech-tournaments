@@ -8,6 +8,7 @@ import { StandingsTable } from '../components/StandingsTable';
 import { EntrantEditor } from '../components/EntrantEditor';
 import { ShareLinks } from '../components/ShareLinks';
 import { InvalidationModal } from '../components/InvalidationModal';
+import { MosconiCupAdmin } from './MosconiCupAdmin';
 import { SpotlightCard } from '../../../components/ui/SpotlightCard';
 import {
   RefreshCw,
@@ -173,6 +174,7 @@ export function TournamentAdmin() {
   const { aggregate, standings, publicUrl } = adminDto;
   const { tournament, entrants, matches } = aggregate;
   const isRoundRobin = tournament.format === 'round_robin';
+  const isMosconiCup = tournament.format === 'mosconi_cup';
 
   const handleConfirmDelete = async () => {
     if (!adminToken) return;
@@ -323,85 +325,100 @@ export function TournamentAdmin() {
         </div>
       )}
 
-      {/* Tabs Bar */}
-      <div className="flex border-b border-slate-200 dark:border-slate-800">
-        <button
-          type="button"
-          onClick={() => setActiveTab('bracket')}
-          className={`px-4 py-2.5 text-xs sm:text-sm font-semibold flex items-center gap-2 border-b-2 transition-colors ${
-            activeTab === 'bracket'
-              ? 'border-blue-600 text-blue-600 dark:text-blue-400'
-              : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-          }`}
-        >
-          <LayoutGrid size={16} />
-          <span>{isRoundRobin ? t.tournament.matches : t.tournament.bracket}</span>
-        </button>
+      {/* Mosconi Cup: dedicated admin view */}
+      {isMosconiCup && (
+        <MosconiCupAdmin
+          data={adminDto}
+          adminToken={adminToken!}
+          version={version}
+          onRefresh={fetchAdminData}
+        />
+      )}
 
-        {isRoundRobin && (
-          <button
-            type="button"
-            onClick={() => setActiveTab('standings')}
-            className={`px-4 py-2.5 text-xs sm:text-sm font-semibold flex items-center gap-2 border-b-2 transition-colors ${
-              activeTab === 'standings'
-                ? 'border-blue-600 text-blue-600 dark:text-blue-400'
-                : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-            }`}
-          >
-            <Trophy size={16} />
-            <span>{t.tournament.standings}</span>
-          </button>
-        )}
+      {/* Standard formats: tabs + bracket/standings */}
+      {!isMosconiCup && (
+        <>
+          {/* Tabs Bar */}
+          <div className="flex border-b border-slate-200 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setActiveTab('bracket')}
+              className={`px-4 py-2.5 text-xs sm:text-sm font-semibold flex items-center gap-2 border-b-2 transition-colors ${
+                activeTab === 'bracket'
+                  ? 'border-blue-600 text-blue-600 dark:text-blue-400'
+                  : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              <LayoutGrid size={16} />
+              <span>{isRoundRobin ? t.tournament.matches : t.tournament.bracket}</span>
+            </button>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab('entrants')}
-          className={`px-4 py-2.5 text-xs sm:text-sm font-semibold flex items-center gap-2 border-b-2 transition-colors ${
-            activeTab === 'entrants'
-              ? 'border-blue-600 text-blue-600 dark:text-blue-400'
-              : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-          }`}
-        >
-          <Users size={16} />
-          <span>{t.tournament.entrantsLabel}</span>
-        </button>
-      </div>
+            {isRoundRobin && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('standings')}
+                className={`px-4 py-2.5 text-xs sm:text-sm font-semibold flex items-center gap-2 border-b-2 transition-colors ${
+                  activeTab === 'standings'
+                    ? 'border-blue-600 text-blue-600 dark:text-blue-400'
+                    : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                }`}
+              >
+                <Trophy size={16} />
+                <span>{t.tournament.standings}</span>
+              </button>
+            )}
 
-      {/* Tab Contents */}
-      {activeTab === 'bracket' && (
-        <div className="space-y-6">
-          {isRoundRobin && standings.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('entrants')}
+              className={`px-4 py-2.5 text-xs sm:text-sm font-semibold flex items-center gap-2 border-b-2 transition-colors ${
+                activeTab === 'entrants'
+                  ? 'border-blue-600 text-blue-600 dark:text-blue-400'
+                  : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              <Users size={16} />
+              <span>{t.tournament.entrantsLabel}</span>
+            </button>
+          </div>
+
+          {/* Tab Contents */}
+          {activeTab === 'bracket' && (
+            <div className="space-y-6">
+              {isRoundRobin && standings.length > 0 && (
+                <StandingsTable standings={standings} entrants={entrants} />
+              )}
+
+              <BracketBoard
+                matches={matches}
+                entrants={entrants}
+                readOnly={false}
+                onCompleteResult={(mId, sA, sB, wId) =>
+                  handleMatchCommand(mId, { type: 'completeResult', scoreA: sA, scoreB: sB, winnerId: wId })
+                }
+                onClearResult={(mId) => handleMatchCommand(mId, { type: 'clearResult' })}
+                onUpdateNote={(mId, note) => handleMatchCommand(mId, { type: 'updatePrivateNote', note })}
+                onOverrideBestOf={(mId, bestOf) => handleMatchCommand(mId, { type: 'overrideBestOf', bestOf })}
+                matchHref={(match) => `/tournaments/manage/${adminToken}/matches/${match.id}`}
+                publicMatchHref={(match) => `${publicUrl}/matches/${match.id}`}
+              />
+            </div>
+          )}
+
+          {activeTab === 'standings' && isRoundRobin && (
             <StandingsTable standings={standings} entrants={entrants} />
           )}
 
-          <BracketBoard
-            matches={matches}
-            entrants={entrants}
-            readOnly={false}
-            onCompleteResult={(mId, sA, sB, wId) =>
-              handleMatchCommand(mId, { type: 'completeResult', scoreA: sA, scoreB: sB, winnerId: wId })
-            }
-            onClearResult={(mId) => handleMatchCommand(mId, { type: 'clearResult' })}
-            onUpdateNote={(mId, note) => handleMatchCommand(mId, { type: 'updatePrivateNote', note })}
-            onOverrideBestOf={(mId, bestOf) => handleMatchCommand(mId, { type: 'overrideBestOf', bestOf })}
-            matchHref={(match) => `/tournaments/manage/${adminToken}/matches/${match.id}`}
-            publicMatchHref={(match) => `${publicUrl}/matches/${match.id}`}
-          />
-        </div>
-      )}
-
-      {activeTab === 'standings' && isRoundRobin && (
-        <StandingsTable standings={standings} entrants={entrants} />
-      )}
-
-      {activeTab === 'entrants' && (
-        <SpotlightCard className="bg-white dark:bg-slate-900 p-4 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm max-w-2xl rounded-none">
-          <EntrantEditor
-            entrants={entrants.map((e) => ({ name: e.name, seed: e.seed, roster: e.roster || [] }))}
-            entrantType={tournament.entrantType}
-            onChange={(updatedInput) => handleUpdateEntrants(updatedInput)}
-          />
-        </SpotlightCard>
+          {activeTab === 'entrants' && (
+            <SpotlightCard className="bg-white dark:bg-slate-900 p-4 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm max-w-2xl rounded-none">
+              <EntrantEditor
+                entrants={entrants.map((e) => ({ name: e.name, seed: e.seed, roster: e.roster || [] }))}
+                entrantType={tournament.entrantType}
+                onChange={(updatedInput) => handleUpdateEntrants(updatedInput)}
+              />
+            </SpotlightCard>
+          )}
+        </>
       )}
 
       {/* Invalidation Confirmation Modal */}

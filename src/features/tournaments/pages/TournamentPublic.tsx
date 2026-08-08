@@ -7,6 +7,7 @@ import { Match } from '../../../../shared/tournaments/types';
 import { BracketBoard } from '../components/BracketBoard';
 import { StandingsTable } from '../components/StandingsTable';
 import { ShareLinks } from '../components/ShareLinks';
+import { MosconiCupPublic } from './MosconiCupPublic';
 import { SpotlightCard } from '../../../components/ui/SpotlightCard';
 import { RefreshCw, AlertCircle, Eye, Share2, MoreVertical, KeyRound, Trash2, Loader2, X } from 'lucide-react';
 
@@ -135,8 +136,9 @@ export function TournamentPublic() {
     );
   }
 
-  const { id, name, format, status, defaultBestOf, entrants, matches, standings, updatedAt } = publicDto;
+  const { id, name, format, status, defaultBestOf, updatedAt, entrants, matches, standings } = publicDto;
   const isRoundRobin = format === 'round_robin';
+  const isMosconiCup = format === 'mosconi_cup';
 
   // Format public matches into domain Match[] for BracketBoard
   const mappedMatches: Match[] = matches.map((pm) => ({
@@ -340,18 +342,25 @@ export function TournamentPublic() {
         </div>
       )}
 
-      {/* Standings if Round Robin */}
-      {isRoundRobin && standings.length > 0 && (
-        <StandingsTable standings={standings} entrants={entrants} />
-      )}
+      {/* Mosconi Cup View */}
+      {isMosconiCup ? (
+        <MosconiCupPublic data={publicDto} />
+      ) : (
+        <>
+          {/* Standings if Round Robin */}
+          {isRoundRobin && standings.length > 0 && (
+            <StandingsTable standings={standings} entrants={entrants} />
+          )}
 
-      {/* Bracket / Match List */}
-      <BracketBoard
-        matches={mappedMatches}
-        entrants={entrants}
-        readOnly={true}
-        matchHref={(match) => `/tournaments/view/${publicToken}/matches/${match.id}`}
-      />
+          {/* Bracket / Match List */}
+          <BracketBoard
+            matches={mappedMatches}
+            entrants={entrants}
+            readOnly={true}
+            matchHref={(match) => `/tournaments/view/${publicToken}/matches/${match.id}`}
+          />
+        </>
+      )}
     </main>
   );
 }

@@ -162,6 +162,7 @@ describe('Full End-to-End Tournament User Journey Simulation', () => {
 
     // Step A: Landing Creation Page
     fireEvent.click(await screen.findByRole('button', { name: /Create Tournament|Tạo Giải Đấu/i }));
+    fireEvent.click(await screen.findByText(/Standard Tournament|Giải đấu thông thường/i));
     const nameInput = await screen.findByPlaceholderText(/Friday Club Cup|Giải Bi-a Thứ 6/i);
     fireEvent.change(nameInput, { target: { value: 'Billiard Club Championship 2026' } });
     fireEvent.change(screen.getByPlaceholderText(/At least 3 characters|Ít nhất 3 ký tự/i), { target: { value: 'secret_passphrase' } });

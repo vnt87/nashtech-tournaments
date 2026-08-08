@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { AlertCircle, CalendarDays, KeyRound, Loader2, Plus, Trophy, X } from 'lucide-react';
+import { AlertCircle, CalendarDays, KeyRound, Loader2, Plus, Trophy, Users, X } from 'lucide-react';
 import { useLanguage } from '../../../contexts/LanguageContext';
 import { CreateEntrantInput, BOUNDS, TournamentSummary } from '../../../../shared/tournaments/contracts';
 import { TournamentFormat, EntrantType } from '../../../../shared/tournaments/types';
 import { getRandomDefaultPlayerNames } from '../../../../shared/tournaments/utils';
 import { createTournament, listTournaments } from '../api/client';
 import { EntrantEditor } from '../components/EntrantEditor';
+import { CreateMosconiCupModal } from '../components/CreateMosconiCupModal';
 
 const credentialKey = (publicId: string) => `chiabill:tournament-management:${publicId}`;
 
@@ -34,7 +35,7 @@ export function TournamentLanding() {
   const [tournaments, setTournaments] = useState<TournamentSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [createOpen, setCreateOpen] = useState(false);
+  const [createMode, setCreateMode] = useState<null | 'select' | 'standard' | 'mosconi'>(null);
 
   const refresh = async () => {
     setLoading(true);
@@ -49,6 +50,14 @@ export function TournamentLanding() {
   const ongoing = useMemo(() => tournaments.filter((item) => item.status !== 'completed'), [tournaments]);
   const ended = useMemo(() => tournaments.filter((item) => item.status === 'completed'), [tournaments]);
 
+  const handleCreated = (result: { adminUrl: string; publicUrl: string }) => {
+    const publicId = result.publicUrl.split('/').pop();
+    const managementToken = result.adminUrl.split('/').pop();
+    if (publicId && managementToken) localStorage.setItem(credentialKey(publicId), managementToken);
+    setCreateMode(null);
+    navigate(result.adminUrl);
+  };
+
   return (
     <main className="mx-auto max-w-5xl space-y-8 py-8">
       <section className="relative overflow-hidden border border-slate-800 bg-slate-950 px-6 py-8 text-white shadow-xl sm:px-10">
@@ -59,14 +68,16 @@ export function TournamentLanding() {
             <h1 className="text-3xl font-black tracking-tight sm:text-5xl">{t.tournament.hubTitle}</h1>
             <p className="max-w-md text-sm leading-6 text-slate-300">{t.tournament.hubSubtitle}</p>
           </div>
-          <button type="button" onClick={() => setCreateOpen(true)} className="inline-flex shrink-0 items-center justify-center gap-2 bg-blue-500 px-5 py-3 text-sm font-bold text-white transition hover:bg-blue-400 active:scale-[.98]"><Plus size={18} />{t.tournament.createNew}</button>
+          <button type="button" onClick={() => setCreateMode('select')} className="inline-flex shrink-0 items-center justify-center gap-2 bg-blue-500 px-5 py-3 text-sm font-bold text-white transition hover:bg-blue-400 active:scale-[.98]"><Plus size={18} />{t.tournament.createNew}</button>
         </div>
       </section>
 
       {loadError && <div className="flex items-center gap-2 border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"><AlertCircle size={18} />{loadError}</div>}
-      {loading ? <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500"><Loader2 className="animate-spin" size={18} />Loading...</div> : tournaments.length === 0 ? <EmptyState onCreate={() => setCreateOpen(true)} /> : <div className="space-y-8"><TournamentSection title={t.tournament.ongoing} items={ongoing} /><TournamentSection title={t.tournament.ended} items={ended} /></div>}
+      {loading ? <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500"><Loader2 className="animate-spin" size={18} />Loading...</div> : tournaments.length === 0 ? <EmptyState onCreate={() => setCreateMode('select')} /> : <div className="space-y-8"><TournamentSection title={t.tournament.ongoing} items={ongoing} /><TournamentSection title={t.tournament.ended} items={ended} /></div>}
 
-      {createOpen && <CreateTournamentModal onClose={() => setCreateOpen(false)} onCreated={(result) => { const publicId = result.publicUrl.split('/').pop(); const managementToken = result.adminUrl.split('/').pop(); if (publicId && managementToken) localStorage.setItem(credentialKey(publicId), managementToken); setCreateOpen(false); navigate(result.adminUrl); }} />}
+      {createMode === 'select' && <TypeSelectionModal onClose={() => setCreateMode(null)} onSelect={(type) => setCreateMode(type)} />}
+      {createMode === 'standard' && <CreateTournamentModal onClose={() => setCreateMode(null)} onCreated={handleCreated} />}
+      {createMode === 'mosconi' && <CreateMosconiCupModal onClose={() => setCreateMode(null)} onCreated={handleCreated} />}
     </main>
   );
 }
@@ -74,6 +85,38 @@ export function TournamentLanding() {
 function EmptyState({ onCreate }: { onCreate: () => void }) {
   const { t } = useLanguage();
   return <div className="border border-dashed border-slate-300 px-6 py-16 text-center dark:border-slate-700"><CalendarDays className="mx-auto mb-4 text-blue-500" size={32} /><h2 className="text-lg font-bold">{t.tournament.noTournaments}</h2><p className="mt-2 text-sm text-slate-500">{t.tournament.noTournamentsHint}</p><button type="button" onClick={onCreate} className="mt-6 bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">{t.tournament.createNew}</button></div>;
+}
+
+function TypeSelectionModal({ onClose, onSelect }: { onClose: () => void; onSelect: (type: 'standard' | 'mosconi') => void }) {
+  const { t } = useLanguage();
+  return createPortal((
+    <div data-testid="modal-backdrop" className="fixed left-0 top-0 z-[100] flex h-[100dvh] w-screen items-center justify-center overflow-y-auto bg-slate-950/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={t.tournament.selectTournamentType}>
+      <div className="my-auto w-full max-w-lg border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3 dark:border-slate-800">
+          <h2 className="text-base font-bold tracking-tight text-slate-950 dark:text-white">{t.tournament.selectTournamentType || 'Select Tournament Type'}</h2>
+          <button type="button" onClick={onClose} className="rounded-full p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white" aria-label={t.tournament.close || 'Close'}>
+            <X size={18} />
+          </button>
+        </div>
+        <div className="grid gap-3 p-5 sm:grid-cols-2">
+          <button type="button" onClick={() => onSelect('standard')} className="group flex flex-col items-start gap-3 border border-slate-200 bg-slate-50 p-5 text-left transition hover:border-blue-400 hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-blue-600 dark:hover:bg-blue-950/30">
+            <Trophy size={24} className="text-blue-600" />
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 group-hover:text-blue-700 dark:text-white dark:group-hover:text-blue-400">{t.tournament.standardTournament || 'Standard Tournament'}</h3>
+              <p className="mt-1 text-xs leading-relaxed text-slate-500">{t.tournament.standardTournamentDesc || 'Single elimination, double elimination, or round robin formats.'}</p>
+            </div>
+          </button>
+          <button type="button" onClick={() => onSelect('mosconi')} className="group flex flex-col items-start gap-3 border border-slate-200 bg-slate-50 p-5 text-left transition hover:border-amber-400 hover:bg-amber-50 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-amber-600 dark:hover:bg-amber-950/30">
+            <Users size={24} className="text-amber-600" />
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 group-hover:text-amber-700 dark:text-white dark:group-hover:text-amber-400">{t.tournament.mosconiCup || 'Mosconi Cup'}</h3>
+              <p className="mt-1 text-xs leading-relaxed text-slate-500">{t.tournament.mosconiCupDesc || 'Team vs team format with team battles, doubles, and singles matches.'}</p>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
+  ), document.body);
 }
 
 function TournamentSection({ title, items }: { title: string; items: TournamentSummary[] }) {
