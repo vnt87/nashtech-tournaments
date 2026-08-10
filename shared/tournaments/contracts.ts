@@ -119,6 +119,7 @@ export interface PublicMatch {
   scoreB: number | null;
   winnerId: string | null;
   state: MatchState;
+  startedAt: string | null;
   mosconiMeta?: MosconiMatchMeta;
 }
 
@@ -138,6 +139,8 @@ export interface PublicTournamentDto {
 }
 
 export type MatchCommand =
+  | { type: 'startMatch' }
+  | { type: 'startMosconiMatch' }
   | { type: 'saveDraftScore'; scoreA: number | null; scoreB: number | null }
   | { type: 'completeResult'; scoreA: number; scoreB: number; winnerId?: string | null }
   | { type: 'clearResult' }

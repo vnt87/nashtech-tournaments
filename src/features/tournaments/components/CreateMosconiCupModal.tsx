@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertCircle, Loader2, Plus, Trash2, Users, X } from 'lucide-react';
+import { AlertCircle, Loader2, Plus, Shuffle, Trash2, Users, X } from 'lucide-react';
 import { useLanguage } from '../../../contexts/LanguageContext';
 import { BOUNDS, CreateMosconiCupMatchInput } from '../../../../shared/tournaments/contracts';
 import { MosconiMatchType } from '../../../../shared/tournaments/types';
@@ -26,16 +26,26 @@ function Modal({ title, children, onClose }: { title: string; children: React.Re
 interface MatchRow {
   matchType: MosconiMatchType;
   bestOf: number;
-  playersA: string[];
-  playersB: string[];
 }
 
 const DEFAULT_MATCHES: MatchRow[] = [
-  { matchType: 'team_battle', bestOf: 5, playersA: [], playersB: [] },
-  { matchType: 'doubles', bestOf: 5, playersA: [], playersB: [] },
-  { matchType: 'doubles', bestOf: 5, playersA: [], playersB: [] },
-  { matchType: 'singles', bestOf: 5, playersA: [], playersB: [] },
-  { matchType: 'singles', bestOf: 5, playersA: [], playersB: [] },
+  { matchType: 'team_battle', bestOf: 5 },
+  { matchType: 'doubles', bestOf: 5 },
+  { matchType: 'doubles', bestOf: 5 },
+  { matchType: 'singles', bestOf: 5 },
+  { matchType: 'singles', bestOf: 5 },
+];
+
+const PLAYER_SUGGESTIONS = [
+  'Nam V',
+  'Nam H',
+  'Huy Dao',
+  'Long Công Tử',
+  'Tuấn Nhảy',
+  'Khánh Trắng',
+  'Thủy Đục',
+  'Chung London',
+  'Máy Tính',
 ];
 
 export function CreateMosconiCupModal({ onClose, onCreated }: { onClose: () => void; onCreated: (result: { adminUrl: string; publicUrl: string }) => void }) {
@@ -64,12 +74,33 @@ export function CreateMosconiCupModal({ onClose, onCreated }: { onClose: () => v
     }
   };
 
+  const randomizePlayers = () => {
+    const pool = [...PLAYER_SUGGESTIONS];
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+
+    const nextA: string[] = [];
+    const nextB: string[] = [];
+
+    for (let i = 0; i < 5; i++) {
+      nextA.push(pool[i] ?? '');
+    }
+    for (let i = 0; i < 5; i++) {
+      nextB.push(pool[i + 5] ?? '');
+    }
+
+    setTeamAPlayers(nextA);
+    setTeamBPlayers(nextB);
+  };
+
   const updateMatch = (index: number, patch: Partial<MatchRow>) => {
     setMatches((prev) => prev.map((m, i) => (i === index ? { ...m, ...patch } : m)));
   };
 
   const addMatch = () => {
-    setMatches((prev) => [...prev, { matchType: 'singles', bestOf: 5, playersA: [], playersB: [] }]);
+    setMatches((prev) => [...prev, { matchType: 'singles', bestOf: 5 }]);
   };
 
   const removeMatch = (index: number) => {
@@ -85,7 +116,7 @@ export function CreateMosconiCupModal({ onClose, onCreated }: { onClose: () => v
       return;
     }
 
-    // Build match configs — auto-populate team_battle players
+    // Build match configs — auto-populate team_battle / doubles / singles players
     const matchConfigs: CreateMosconiCupMatchInput[] = matches.map((m) => {
       if (m.matchType === 'team_battle') {
         return {
@@ -102,14 +133,11 @@ export function CreateMosconiCupModal({ onClose, onCreated }: { onClose: () => v
         ? [teamBPlayers[0] || '', teamBPlayers[1] || '']
         : [teamBPlayers[0] || ''];
 
-      const playersA = m.playersA.length > 0 ? m.playersA : defaultA;
-      const playersB = m.playersB.length > 0 ? m.playersB : defaultB;
-
       return {
         matchType: m.matchType,
         bestOf: m.bestOf,
-        playersA,
-        playersB,
+        playersA: defaultA,
+        playersB: defaultB,
       };
     });
 
@@ -139,24 +167,30 @@ export function CreateMosconiCupModal({ onClose, onCreated }: { onClose: () => v
 
   return (
     <Modal title={t.tournament.mosconiCupCreateTitle || 'Create Mosconi Cup'} onClose={onClose}>
+      <datalist id="mosconi-player-suggestions">
+        {PLAYER_SUGGESTIONS.map((p) => (
+          <option key={p} value={p} />
+        ))}
+      </datalist>
+
       <form onSubmit={submit} className="space-y-6">
         {error && <div className="flex items-center gap-2 border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"><AlertCircle size={18} />{error}</div>}
 
         <div className="grid gap-6 lg:grid-cols-2">
           {/* Left column: Tournament info + teams */}
           <div className="space-y-5">
-            {/* Name & target score */}
-            <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
-              <div className="space-y-2">
-                <label htmlFor="mosconi-name" className="text-xs font-semibold">{t.tournament.nameLabel} <span className="text-red-600">*</span></label>
-                <input id="mosconi-name" required value={name} onChange={(e) => setName(e.target.value)} maxLength={BOUNDS.MAX_TOURNAMENT_NAME_LENGTH} placeholder={t.tournament.namePlaceholder} className="w-full border border-slate-300 bg-slate-50 px-3 py-2.5 text-xs outline-none focus:border-blue-600 dark:border-slate-700 dark:bg-slate-800" />
-              </div>
-              <div className="space-y-2">
-                <span className="block text-xs font-semibold">{t.tournament.targetScoreLabel || 'Points to Win'}</span>
-                <div className="flex h-[38px] items-center justify-center border border-slate-200 bg-slate-100 px-3 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                  {(t.tournament.pointsToWin || 'First to {target}').replace('{target}', targetScore.toString())}
-                </div>
-              </div>
+            {/* Name */}
+            <div className="space-y-2">
+              <label htmlFor="mosconi-name" className="text-xs font-semibold">{t.tournament.nameLabel} <span className="text-red-600">*</span></label>
+              <input id="mosconi-name" required value={name} onChange={(e) => setName(e.target.value)} maxLength={BOUNDS.MAX_TOURNAMENT_NAME_LENGTH} placeholder={t.tournament.namePlaceholder} className="w-full border border-slate-300 bg-slate-50 px-3 py-2.5 text-xs outline-none focus:border-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+            </div>
+
+            {/* Teams Header + Randomize button */}
+            <div className="flex items-center justify-between pt-1">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">{t.tournament.teamsLabel || 'Teams & Rosters'}</h3>
+              <button type="button" onClick={randomizePlayers} className="flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-500 dark:text-blue-400">
+                <Shuffle size={14} />{t.tournament.randomize || 'Randomize'}
+              </button>
             </div>
 
             {/* Team A */}
@@ -167,7 +201,7 @@ export function CreateMosconiCupModal({ onClose, onCreated }: { onClose: () => v
               </div>
               <div className="grid gap-2 sm:grid-cols-5">
                 {teamAPlayers.map((player, i) => (
-                  <input key={i} required value={player} onChange={(e) => updatePlayer('a', i, e.target.value)} placeholder={`P${i + 1}`} className="w-full border border-blue-200 bg-white px-2 py-1.5 text-xs outline-none focus:border-blue-600 dark:border-blue-800 dark:bg-slate-800" />
+                  <input key={i} required list="mosconi-player-suggestions" value={player} onChange={(e) => updatePlayer('a', i, e.target.value)} placeholder={`P${i + 1}`} className="w-full border border-blue-200 bg-white px-2 py-1.5 text-xs outline-none focus:border-blue-600 dark:border-blue-800 dark:bg-slate-800 dark:text-white" />
                 ))}
               </div>
             </div>
@@ -180,7 +214,7 @@ export function CreateMosconiCupModal({ onClose, onCreated }: { onClose: () => v
               </div>
               <div className="grid gap-2 sm:grid-cols-5">
                 {teamBPlayers.map((player, i) => (
-                  <input key={i} required value={player} onChange={(e) => updatePlayer('b', i, e.target.value)} placeholder={`P${i + 1}`} className="w-full border border-amber-200 bg-white px-2 py-1.5 text-xs outline-none focus:border-amber-600 dark:border-amber-800 dark:bg-slate-800" />
+                  <input key={i} required list="mosconi-player-suggestions" value={player} onChange={(e) => updatePlayer('b', i, e.target.value)} placeholder={`P${i + 1}`} className="w-full border border-amber-200 bg-white px-2 py-1.5 text-xs outline-none focus:border-amber-600 dark:border-amber-800 dark:bg-slate-800 dark:text-white" />
                 ))}
               </div>
             </div>
@@ -188,7 +222,7 @@ export function CreateMosconiCupModal({ onClose, onCreated }: { onClose: () => v
             {/* Passphrase */}
             <div className="space-y-2">
               <label htmlFor="mosconi-passphrase" className="flex items-center gap-2 text-xs font-semibold">{t.tournament.managementPassphraseLabel} <span className="text-red-600">*</span></label>
-              <input id="mosconi-passphrase" required minLength={BOUNDS.MIN_MANAGEMENT_PASSPHRASE_LENGTH} type="password" value={managementPassphrase} onChange={(e) => setManagementPassphrase(e.target.value)} placeholder={t.tournament.managementPassphrasePlaceholder} className="w-full border border-slate-300 bg-slate-50 px-3 py-2.5 text-xs outline-none focus:border-blue-600 dark:border-slate-700 dark:bg-slate-800" />
+              <input id="mosconi-passphrase" required minLength={BOUNDS.MIN_MANAGEMENT_PASSPHRASE_LENGTH} type="password" value={managementPassphrase} onChange={(e) => setManagementPassphrase(e.target.value)} placeholder={t.tournament.managementPassphrasePlaceholder} className="w-full border border-slate-300 bg-slate-50 px-3 py-2.5 text-xs outline-none focus:border-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
               <p className="text-xs text-slate-500">{t.tournament.managementPassphraseHint}</p>
             </div>
           </div>
@@ -207,92 +241,14 @@ export function CreateMosconiCupModal({ onClose, onCreated }: { onClose: () => v
                 <div key={index} className="flex flex-wrap items-center gap-2 border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-700 dark:bg-slate-800">
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center text-[10px] font-bold text-slate-400">{index + 1}</span>
 
-                  <select value={match.matchType} onChange={(e) => updateMatch(index, { matchType: e.target.value as MosconiMatchType, playersA: [], playersB: [] })} className="flex-1 border border-slate-300 bg-white px-2 py-1.5 text-xs dark:border-slate-600 dark:bg-slate-700">
+                  <select value={match.matchType} onChange={(e) => updateMatch(index, { matchType: e.target.value as MosconiMatchType })} className="flex-1 border border-slate-300 bg-white px-2 py-1.5 text-xs dark:border-slate-600 dark:bg-slate-700 dark:text-white">
                     <option value="team_battle">{matchTypeLabel('team_battle')}</option>
                     <option value="doubles">{matchTypeLabel('doubles')}</option>
                     <option value="singles">{matchTypeLabel('singles')}</option>
                   </select>
 
-                  {match.matchType === 'singles' && (
-                    <div className="flex items-center gap-1">
-                      <select
-                        value={match.playersA[0] ?? teamAPlayers[0] ?? ''}
-                        onChange={(e) => updateMatch(index, { playersA: [e.target.value] })}
-                        className="border border-blue-300 bg-white px-1.5 py-1 text-xs dark:border-blue-700 dark:bg-slate-700"
-                      >
-                        {teamAPlayers.map((p, idx) => (
-                          <option key={idx} value={p || `P${idx + 1}`}>
-                            {p || `P${idx + 1}`}
-                          </option>
-                        ))}
-                      </select>
-                      <span className="text-[10px] text-slate-400">vs</span>
-                      <select
-                        value={match.playersB[0] ?? teamBPlayers[0] ?? ''}
-                        onChange={(e) => updateMatch(index, { playersB: [e.target.value] })}
-                        className="border border-amber-300 bg-white px-1.5 py-1 text-xs dark:border-amber-700 dark:bg-slate-700"
-                      >
-                        {teamBPlayers.map((p, idx) => (
-                          <option key={idx} value={p || `P${idx + 1}`}>
-                            {p || `P${idx + 1}`}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-
-                  {match.matchType === 'doubles' && (
-                    <div className="flex flex-wrap items-center gap-1">
-                      <select
-                        value={match.playersA[0] ?? teamAPlayers[0] ?? ''}
-                        onChange={(e) => updateMatch(index, { playersA: [e.target.value, match.playersA[1] ?? teamAPlayers[1] ?? ''] })}
-                        className="border border-blue-300 bg-white px-1 py-1 text-xs dark:border-blue-700 dark:bg-slate-700"
-                      >
-                        {teamAPlayers.map((p, idx) => (
-                          <option key={idx} value={p || `P${idx + 1}`}>
-                            {p || `P${idx + 1}`}
-                          </option>
-                        ))}
-                      </select>
-                      <select
-                        value={match.playersA[1] ?? teamAPlayers[1] ?? ''}
-                        onChange={(e) => updateMatch(index, { playersA: [match.playersA[0] ?? teamAPlayers[0] ?? '', e.target.value] })}
-                        className="border border-blue-300 bg-white px-1 py-1 text-xs dark:border-blue-700 dark:bg-slate-700"
-                      >
-                        {teamAPlayers.map((p, idx) => (
-                          <option key={idx} value={p || `P${idx + 1}`}>
-                            {p || `P${idx + 1}`}
-                          </option>
-                        ))}
-                      </select>
-                      <span className="text-[10px] text-slate-400">vs</span>
-                      <select
-                        value={match.playersB[0] ?? teamBPlayers[0] ?? ''}
-                        onChange={(e) => updateMatch(index, { playersB: [e.target.value, match.playersB[1] ?? teamBPlayers[1] ?? ''] })}
-                        className="border border-amber-300 bg-white px-1 py-1 text-xs dark:border-amber-700 dark:bg-slate-700"
-                      >
-                        {teamBPlayers.map((p, idx) => (
-                          <option key={idx} value={p || `P${idx + 1}`}>
-                            {p || `P${idx + 1}`}
-                          </option>
-                        ))}
-                      </select>
-                      <select
-                        value={match.playersB[1] ?? teamBPlayers[1] ?? ''}
-                        onChange={(e) => updateMatch(index, { playersB: [match.playersB[0] ?? teamBPlayers[0] ?? '', e.target.value] })}
-                        className="border border-amber-300 bg-white px-1 py-1 text-xs dark:border-amber-700 dark:bg-slate-700"
-                      >
-                        {teamBPlayers.map((p, idx) => (
-                          <option key={idx} value={p || `P${idx + 1}`}>
-                            {p || `P${idx + 1}`}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-
                   {match.matchType !== 'team_battle' && (
-                    <select value={match.bestOf} onChange={(e) => updateMatch(index, { bestOf: Number(e.target.value) })} className="w-20 border border-slate-300 bg-white px-2 py-1.5 text-xs dark:border-slate-600 dark:bg-slate-700">
+                    <select value={match.bestOf} onChange={(e) => updateMatch(index, { bestOf: Number(e.target.value) })} className="w-20 border border-slate-300 bg-white px-2 py-1.5 text-xs dark:border-slate-600 dark:bg-slate-700 dark:text-white">
                       {BOUNDS.ALLOWED_BEST_OF.map((b) => (
                         <option key={b} value={b}>Bo{b}</option>
                       ))}
@@ -300,7 +256,7 @@ export function CreateMosconiCupModal({ onClose, onCreated }: { onClose: () => v
                   )}
 
                   {match.matchType === 'team_battle' && (
-                    <span className="text-[10px] font-medium text-slate-500">5×Bo1</span>
+                    <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">5×Bo1</span>
                   )}
 
                   <button type="button" onClick={() => removeMatch(index)} disabled={matches.length <= 1} className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-30 dark:hover:bg-red-950/30">
@@ -318,7 +274,7 @@ export function CreateMosconiCupModal({ onClose, onCreated }: { onClose: () => v
 
         {/* Submit */}
         <div className="space-y-3 border-t border-slate-200 pt-5 dark:border-slate-800">
-          <button disabled={submitting} className="flex w-full items-center justify-center gap-2 bg-blue-700 py-3 text-sm font-bold text-white disabled:opacity-50">
+          <button disabled={submitting} className="flex w-full items-center justify-center gap-2 bg-blue-700 py-3 text-sm font-bold text-white disabled:opacity-50 hover:bg-blue-600">
             {submitting && <Loader2 size={18} className="animate-spin" />}
             {submitting ? t.tournament.creating : t.tournament.createButton}
           </button>

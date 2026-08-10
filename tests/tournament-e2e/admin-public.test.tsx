@@ -173,11 +173,15 @@ describe('Match scoreboard detail pages', () => {
       if (options?.method === 'PATCH') {
         const body = JSON.parse(String(options.body));
         const updated: any = structuredClone(aggregate);
-        if (body.command.type === 'saveDraftScore') {
+        if (body.command.type === 'startMatch') {
+          updated.matches[0].startedAt = '2026-08-06T01:00:00Z';
+        } else if (body.command.type === 'saveDraftScore') {
+          updated.matches[0].startedAt = '2026-08-06T01:00:00Z';
           updated.matches[0].scoreA = body.command.scoreA;
           updated.matches[0].scoreB = body.command.scoreB;
           updated.matches[0].state = 'draft';
         } else if (body.command.type === 'completeResult') {
+          updated.matches[0].startedAt = '2026-08-06T01:00:00Z';
           updated.matches[0].scoreA = body.command.scoreA;
           updated.matches[0].scoreB = body.command.scoreB;
           updated.matches[0].winnerId = 'e-1';
@@ -191,16 +195,20 @@ describe('Match scoreboard detail pages', () => {
     render(<LanguageProvider><MemoryRouter initialEntries={['/tournaments/manage/admin_1/matches/m-1']}><Routes><Route path="/tournaments/manage/:adminToken/matches/:matchId" element={<MatchAdminScoreboardPage />} /></Routes></MemoryRouter></LanguageProvider>);
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Scoreboard Cup' })).toBeInTheDocument());
 
+    await user.click(screen.getByRole('button', { name: 'Start' }));
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([, options]) => options?.method === 'PATCH').length).toBe(1));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Start' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Increase score for Alice' })).toBeInTheDocument());
     await user.click(screen.getByRole('button', { name: 'Increase score for Alice' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/matches/m-1'), expect.objectContaining({ method: 'PATCH', body: expect.stringContaining('saveDraftScore') })));
     await user.click(screen.getByRole('button', { name: 'Increase score for Alice' }));
-    await waitFor(() => expect(fetchMock.mock.calls.filter(([, options]) => options?.method === 'PATCH').length).toBe(2));
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([, options]) => options?.method === 'PATCH').length).toBe(3));
     await user.click(screen.getByRole('button', { name: 'Save Score' }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Conclude match' })).toBeInTheDocument();
-    expect(fetchMock.mock.calls.filter(([, options]) => options?.method === 'PATCH').length).toBe(2);
+    expect(fetchMock.mock.calls.filter(([, options]) => options?.method === 'PATCH').length).toBe(3);
     await user.click(screen.getByRole('button', { name: 'Conclude match' }));
-    await waitFor(() => expect(fetchMock.mock.calls.filter(([, options]) => options?.method === 'PATCH').length).toBe(3));
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([, options]) => options?.method === 'PATCH').length).toBe(4));
   });
 
   it('renders a public read-only scoreboard without admin controls', async () => {

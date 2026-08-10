@@ -197,6 +197,48 @@ button:disabled {
   }
 }
 
+.mosconi-live-status { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; color: rgb(71 85 105); font-size: .65rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.dark .mosconi-live-status { color: rgb(203 213 225); }
+.mosconi-live-status__state,
+.mosconi-live-status__time { display: inline-flex; align-items: center; gap: .35rem; }
+.mosconi-live-status__time { color: rgb(100 116 139); font-family: 'IBM Plex Mono', monospace; letter-spacing: .03em; }
+.dark .mosconi-live-status__time { color: rgb(148 163 184); }
+.mosconi-live-status--live .mosconi-live-status__state { color: rgb(220 38 38); }
+.dark .mosconi-live-status--live .mosconi-live-status__state { color: rgb(248 113 113); }
+.mosconi-live-status--live .mosconi-live-status__state svg { animation: mosconi-live-pulse 1.2s ease-in-out infinite; }
+.mosconi-live-status--complete .mosconi-live-status__state { color: rgb(16 185 129); }
+@keyframes mosconi-live-pulse { 50% { opacity: .25; } }
+
+.mosconi-inline-scoreboard__players { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: clamp(.75rem, 4vw, 2.5rem); max-width: 48rem; margin: 0 auto; }
+.mosconi-inline-scoreboard__player { min-width: 0; text-align: center; }
+.mosconi-inline-scoreboard__player > span { display: block; overflow-wrap: anywhere; color: rgb(30 64 175); font-size: clamp(.8rem, 2vw, 1rem); font-weight: 800; line-height: 1.35; }
+.mosconi-inline-scoreboard__player--b > span { color: rgb(180 83 9); }
+.mosconi-inline-scoreboard__player .scoreboard-digit { margin-top: .75rem; }
+.mosconi-inline-scoreboard__player .scoreboard-digit__character { font-size: clamp(3.5rem, 10vw, 6rem); }
+.mosconi-inline-scoreboard__versus { color: rgb(100 116 139); font-family: 'IBM Plex Mono', monospace; font-size: .75rem; font-weight: 800; letter-spacing: .16em; }
+.mosconi-inline-scoreboard--subtle { padding-top: .65rem; padding-bottom: .65rem; background: rgb(248 250 252 / .65); }
+.mosconi-inline-scoreboard__summary { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: .75rem; max-width: 42rem; margin: 0 auto; color: rgb(71 85 105); font-size: .72rem; text-align: center; }
+.mosconi-inline-scoreboard__summary span { overflow-wrap: anywhere; }
+.mosconi-inline-scoreboard__summary span:first-child { color: rgb(37 99 235); text-align: right; }
+.mosconi-inline-scoreboard__summary span:last-child { color: rgb(180 83 9); text-align: left; }
+.mosconi-inline-scoreboard__summary strong { color: rgb(15 23 42); font-family: 'IBM Plex Mono', monospace; font-size: .85rem; white-space: nowrap; }
+.dark .mosconi-inline-scoreboard__player > span { color: rgb(147 197 253); }
+.dark .mosconi-inline-scoreboard__player--b > span { color: rgb(253 186 116); }
+.dark .mosconi-inline-scoreboard--subtle { background: rgb(15 23 42 / .55); }
+.dark .mosconi-inline-scoreboard__summary { color: rgb(148 163 184); }
+.dark .mosconi-inline-scoreboard__summary span:first-child { color: rgb(147 197 253); }
+.dark .mosconi-inline-scoreboard__summary span:last-child { color: rgb(253 186 116); }
+.dark .mosconi-inline-scoreboard__summary strong { color: rgb(226 232 240); }
+
+@media (max-width: 640px) {
+  .mosconi-inline-scoreboard__players { gap: .5rem; }
+  .mosconi-inline-scoreboard__player .scoreboard-digit__window { padding: .4rem .5rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mosconi-live-status--live .mosconi-live-status__state svg { animation: none; }
+}
+
 /* Match scoreboard: a compact retro broadcast console, separate from the app's utility surfaces. */
 .match-scoreboard-page {
   max-width: 1080px;
@@ -246,6 +288,13 @@ button:disabled {
   box-shadow: 0 24px 60px rgb(15 23 42 / .3), inset 0 1px rgb(255 255 255 / .1);
   color: rgb(226 232 240);
 }
+.scoreboard-shell--subtle { box-shadow: 0 10px 28px rgb(15 23 42 / .2), inset 0 1px rgb(255 255 255 / .08); }
+.scoreboard-shell--subtle .scoreboard-players { padding-top: clamp(.8rem, 3vw, 1.75rem); padding-bottom: clamp(.8rem, 3vw, 1.75rem); }
+.scoreboard-shell--subtle .scoreboard-digit__character { font-size: clamp(3rem, 10vw, 6rem); }
+.scoreboard-shell--subtle .scoreboard-versus i { height: 3.25rem; }
+.scoreboard-shell--subtle .scoreboard-controls { margin-top: .6rem; }
+.scoreboard-shell__lightboard { position: relative; z-index: 1; padding: .75rem clamp(1rem, 4vw, 2.5rem) 0; }
+.scoreboard-shell__header .scoreboard-status { min-height: 2.75rem; }
 .scoreboard-shell::before {
   position: absolute;
   inset: 0;
@@ -255,19 +304,10 @@ button:disabled {
   background-image: repeating-linear-gradient(0deg, transparent 0 4px, rgb(255 255 255 / .12) 5px);
   mix-blend-mode: screen;
 }
-.scoreboard-shell__lights {
-  display: flex;
-  gap: .5rem;
-  padding: .65rem clamp(1rem, 4vw, 2.5rem) .4rem;
-  border-bottom: 1px solid rgb(255 255 255 / .12);
-}
-.scoreboard-shell__lights i {
-  width: .45rem;
-  height: .45rem;
-  border-radius: 999px;
-  background: rgb(163 230 53);
-  box-shadow: 0 0 10px rgb(163 230 53 / .9);
-}
+.scoreboard-shell__live-indicator { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.1rem; border-top: 1px solid rgb(255 255 255 / .12); border-bottom: 1px solid rgb(255 255 255 / .12); color: rgb(134 239 172); font-size: .68rem; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; }
+.scoreboard-shell__live-indicator i { width: .5rem; height: .5rem; border-radius: 999px; background: rgb(74 222 128); box-shadow: 0 0 10px rgb(74 222 128 / .95); animation: mosconi-live-pulse 1.2s ease-in-out infinite; }
+:root:not(.dark) .scoreboard-shell__live-indicator { border-color: rgb(187 247 208); color: rgb(21 128 61); }
+:root:not(.dark) .scoreboard-shell__live-indicator i { background: rgb(22 163 74); box-shadow: 0 0 10px rgb(22 163 74 / .65); }
 .scoreboard-shell__header { padding: 1.4rem clamp(1rem, 4vw, 2.5rem) .75rem; position: relative; }
 .scoreboard-kicker { margin: 0 0 .25rem; color: rgb(251 191 36); font-size: .68rem; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; }
 .scoreboard-shell h1 { margin: 0; color: rgb(248 250 252); font-size: clamp(1.35rem, 4vw, 2.25rem); letter-spacing: .06em; }
@@ -307,6 +347,29 @@ button:disabled {
 .score-note textarea { display: block; width: 100%; min-height: 4.5rem; padding: .6rem; border: 1px solid rgb(100 116 139 / .6); background: rgb(15 23 42); color: rgb(226 232 240); resize: vertical; }
 .score-note .score-button { margin-top: .55rem; }
 .scoreboard-winner { display: flex; align-items: center; justify-content: center; gap: .45rem; padding: .8rem; border-top: 1px solid rgb(74 222 128 / .35); color: rgb(134 239 172); font-size: .72rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+
+/* The scoreboard follows the application theme; dark mode keeps the broadcast-console treatment. */
+:root:not(.dark) .scoreboard-shell {
+  border-color: rgb(203 213 225);
+  background: linear-gradient(180deg, rgb(248 250 252) 0%, rgb(241 245 249) 48%, rgb(226 232 240) 100%);
+  box-shadow: 0 24px 60px rgb(100 116 139 / .2), inset 0 1px rgb(255 255 255 / .9);
+  color: rgb(15 23 42);
+}
+:root:not(.dark) .scoreboard-shell::before { opacity: .18; background-image: repeating-linear-gradient(0deg, transparent 0 4px, rgb(100 116 139 / .12) 5px); mix-blend-mode: multiply; }
+:root:not(.dark) .scoreboard-shell__lightboard { border-color: rgb(203 213 225 / .8); }
+:root:not(.dark) .scoreboard-shell__header { border-color: rgb(203 213 225); }
+:root:not(.dark) .scoreboard-shell h1 { color: rgb(15 23 42); }
+:root:not(.dark) .scoreboard-status { color: rgb(51 65 85); border-color: rgb(148 163 184 / .55); }
+:root:not(.dark) .scoreboard-meta { border-color: rgb(203 213 225); color: rgb(71 85 105); }
+:root:not(.dark) .scoreboard-player__role { color: rgb(71 85 105); }
+:root:not(.dark) .scoreboard-player h2 { color: rgb(15 23 42); }
+:root:not(.dark) .scoreboard-player > span { color: rgb(71 85 105); }
+:root:not(.dark) .scoreboard-digit__window { border-color: rgb(148 163 184 / .65); background: rgb(248 250 252 / .9); box-shadow: inset 0 0 20px rgb(148 163 184 / .2), 0 5px 0 rgb(148 163 184 / .35); }
+:root:not(.dark) .scoreboard-controls button { border-color: rgb(148 163 184); background: rgb(226 232 240 / .9); color: rgb(30 41 59); }
+:root:not(.dark) .scoreboard-actionbar { border-color: rgb(203 213 225); background: rgb(226 232 240 / .65); }
+:root:not(.dark) .scoreboard-actionbar__hint { color: rgb(71 85 105); }
+:root:not(.dark) .scoreboard-tools { border-color: rgb(203 213 225); }
+:root:not(.dark) .score-tool { color: rgb(51 65 85); }
 .scoreboard-error { max-width: 32rem; margin: 4rem auto; padding: 2rem; border: 1px solid rgb(248 113 113 / .4); background: rgb(254 242 242); color: rgb(127 29 29); text-align: center; }
 .dark .scoreboard-error { background: rgb(69 10 10); color: rgb(254 202 202); }
 .scoreboard-error h1 { margin: 0 0 .5rem; font-size: 1.2rem; }

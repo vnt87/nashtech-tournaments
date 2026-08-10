@@ -11,6 +11,9 @@ interface BracketBoardProps {
   onClearResult?: (matchId: string) => void;
   onUpdateNote?: (matchId: string, note: string | null) => void;
   onOverrideBestOf?: (matchId: string, bestOf: number) => void;
+  pendingInvalidation?: { matchId: string; invalidatedCount: number } | null;
+  onConfirmPendingInvalidation?: () => void;
+  onCancelPendingInvalidation?: () => void;
   matchHref?: (match: Match) => string;
   publicMatchHref?: (match: Match) => string;
 }
@@ -23,6 +26,9 @@ export function BracketBoard({
   onClearResult,
   onUpdateNote,
   onOverrideBestOf,
+  pendingInvalidation,
+  onConfirmPendingInvalidation,
+  onCancelPendingInvalidation,
   matchHref,
   publicMatchHref,
 }: BracketBoardProps) {
@@ -112,6 +118,9 @@ export function BracketBoard({
                       onClearResult={onClearResult}
                       onUpdateNote={onUpdateNote}
                       onOverrideBestOf={onOverrideBestOf}
+                      pendingInvalidation={pendingInvalidation?.matchId === match.id ? pendingInvalidation : null}
+                      onConfirmPendingInvalidation={onConfirmPendingInvalidation}
+                      onCancelPendingInvalidation={onCancelPendingInvalidation}
                       detailHref={matchHref?.(match)}
                       shareHref={publicMatchHref?.(match)}
                       matchNumber={matchNumberMap.get(match.id)}
@@ -187,6 +196,9 @@ export function BracketBoard({
                       onClearResult={onClearResult}
                       onUpdateNote={onUpdateNote}
                       onOverrideBestOf={onOverrideBestOf}
+                      pendingInvalidation={pendingInvalidation?.matchId === match.id ? pendingInvalidation : null}
+                      onConfirmPendingInvalidation={onConfirmPendingInvalidation}
+                      onCancelPendingInvalidation={onCancelPendingInvalidation}
                       detailHref={matchHref?.(match)}
                       shareHref={publicMatchHref?.(match)}
                       matchNumber={matchNumberMap.get(match.id)}

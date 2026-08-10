@@ -60,15 +60,15 @@ export function TournamentLanding() {
 
   return (
     <main className="mx-auto max-w-5xl space-y-8 py-8">
-      <section className="relative overflow-hidden border border-slate-800 bg-slate-950 px-6 py-8 text-white shadow-xl sm:px-10">
-        <div className="absolute -right-16 -top-24 h-64 w-64 rounded-full border-[30px] border-blue-500/20" />
+      <section className="relative overflow-hidden border border-slate-200 bg-white px-6 py-8 text-slate-950 shadow-md dark:border-slate-800 dark:bg-slate-950 dark:text-white sm:px-10">
+        <div className="absolute -right-16 -top-24 h-64 w-64 rounded-full border-[30px] border-blue-500/10 dark:border-blue-500/20" />
         <div className="relative flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-xl space-y-3">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.24em] text-blue-300"><Trophy size={16} /> {t.tournament.title}</div>
-            <h1 className="text-3xl font-black tracking-tight sm:text-5xl">{t.tournament.hubTitle}</h1>
-            <p className="max-w-md text-sm leading-6 text-slate-300">{t.tournament.hubSubtitle}</p>
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.24em] text-blue-600 dark:text-blue-300"><Trophy size={16} /> {t.tournament.title}</div>
+            <h1 className="text-3xl font-black tracking-tight text-slate-950 dark:text-white sm:text-5xl">{t.tournament.hubTitle}</h1>
+            <p className="max-w-md text-sm leading-6 text-slate-600 dark:text-slate-300">{t.tournament.hubSubtitle}</p>
           </div>
-          <button type="button" onClick={() => setCreateMode('select')} className="inline-flex shrink-0 items-center justify-center gap-2 bg-blue-500 px-5 py-3 text-sm font-bold text-white transition hover:bg-blue-400 active:scale-[.98]"><Plus size={18} />{t.tournament.createNew}</button>
+          <button type="button" onClick={() => setCreateMode('select')} className="inline-flex shrink-0 items-center justify-center gap-2 bg-blue-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-blue-500 active:scale-[.98] dark:bg-blue-500 dark:hover:bg-blue-400"><Plus size={18} />{t.tournament.createNew}</button>
         </div>
       </section>
 

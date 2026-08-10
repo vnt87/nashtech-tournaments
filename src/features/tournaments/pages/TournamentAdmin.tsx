@@ -399,6 +399,12 @@ export function TournamentAdmin() {
                 onClearResult={(mId) => handleMatchCommand(mId, { type: 'clearResult' })}
                 onUpdateNote={(mId, note) => handleMatchCommand(mId, { type: 'updatePrivateNote', note })}
                 onOverrideBestOf={(mId, bestOf) => handleMatchCommand(mId, { type: 'overrideBestOf', bestOf })}
+                pendingInvalidation={pendingInvalidation?.type === 'match' && pendingInvalidation.matchId ? {
+                  matchId: pendingInvalidation.matchId,
+                  invalidatedCount: pendingInvalidation.invalidatedMatchIds.length,
+                } : null}
+                onConfirmPendingInvalidation={handleConfirmInvalidation}
+                onCancelPendingInvalidation={() => setPendingInvalidation(null)}
                 matchHref={(match) => `/tournaments/manage/${adminToken}/matches/${match.id}`}
                 publicMatchHref={(match) => `${publicUrl}/matches/${match.id}`}
               />
@@ -423,7 +429,7 @@ export function TournamentAdmin() {
 
       {/* Invalidation Confirmation Modal */}
       <InvalidationModal
-        isOpen={pendingInvalidation !== null}
+        isOpen={pendingInvalidation?.type === 'entrants'}
         invalidatedCount={pendingInvalidation?.invalidatedMatchIds.length || 0}
         onConfirm={handleConfirmInvalidation}
         onCancel={() => setPendingInvalidation(null)}

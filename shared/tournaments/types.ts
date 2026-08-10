@@ -67,6 +67,8 @@ export interface Match {
   winnerId: string | null;
   state: MatchState;
   privateNote: string | null;
+  /** Persisted activation time for Mosconi phases; absent on legacy matches. */
+  startedAt?: string | null;
   mosconiMeta?: MosconiMatchMeta;
 }
 

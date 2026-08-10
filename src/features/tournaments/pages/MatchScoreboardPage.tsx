@@ -10,6 +10,8 @@ import { DigitalScore } from '../components/DigitalScore';
 import { ScoreConfirmDialog } from '../components/ScoreConfirmDialog';
 import { InvalidationModal } from '../components/InvalidationModal';
 import { getPublicAppUrl } from '../../../lib/urls';
+import { MosconiLightboard } from '../components/MosconiLightboard';
+import { MosconiLiveStatus } from '../components/MosconiLiveStatus';
 
 type Mode = 'admin' | 'public';
 
@@ -88,7 +90,7 @@ export function MatchScoreboardPage({ mode }: MatchScoreboardPageProps) {
   const isAdmin = mode === 'admin';
   const isCompleted = match?.state === 'completed';
   const editable = isAdmin && match && match.state !== 'blocked' && match.state !== 'bye';
-  const canAdjust = editable && (!isCompleted || editingCompleted);
+  const canAdjust = editable && Boolean(match?.startedAt) && (!isCompleted || editingCompleted);
   const backPath = isAdmin ? `/tournaments/manage/${adminToken}` : `/tournaments/view/${publicToken}`;
 
   useEffect(() => {
@@ -198,7 +200,9 @@ export function MatchScoreboardPage({ mode }: MatchScoreboardPageProps) {
   }
 
   const statusLabel = isCompleted ? t.tournament.completed : match.state === 'draft' ? t.tournament.draftScore : match.state === 'ready' ? t.tournament.ready : t.tournament.blocked;
-  const canConfirm = editable && (match.side === 'round_robin' ? draftA !== draftB : Math.max(draftA, draftB) === winsNeeded && draftA !== draftB);
+  const isLive = Boolean(match.startedAt) && !isCompleted;
+  const canConfirm = editable && Boolean(match.startedAt) && (match.side === 'round_robin' ? draftA !== draftB : Math.max(draftA, draftB) === winsNeeded && draftA !== draftB);
+  const tournamentName = adminDto?.aggregate.tournament.name || publicDto?.name || '';
 
   return (
     <main className="match-scoreboard-page">
@@ -212,11 +216,31 @@ export function MatchScoreboardPage({ mode }: MatchScoreboardPageProps) {
           <button type="button" onClick={fetchData} className="scoreboard-refresh"><RefreshCw size={15} aria-hidden="true" />{t.tournament.refresh}</button>
         </div>
       </div>
-      <section className="scoreboard-shell" aria-labelledby="match-scoreboard-title">
-        <div className="scoreboard-shell__lights" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /><i /></div>
+      <section className={`scoreboard-shell ${isLive ? 'scoreboard-shell--live' : 'scoreboard-shell--subtle'}`} aria-labelledby="match-scoreboard-title">
+        <div className="scoreboard-shell__lightboard">
+          <MosconiLightboard name={tournamentName} scoreText={`${homeName} ${isAdmin ? draftA : (match.scoreA ?? 0)} - ${isAdmin ? draftB : (match.scoreB ?? 0)} ${awayName}`} live={isLive} />
+        </div>
+        {isLive && (
+          <div className="scoreboard-shell__live-indicator" aria-label={t.tournament.live || 'Live'}>
+            <i aria-hidden="true" />
+            <span>{t.tournament.live || 'Live'}</span>
+          </div>
+        )}
         <header className="scoreboard-shell__header">
           <div><p className="scoreboard-kicker">{t.tournament.scoreboardLabel}</p><h1 id="match-scoreboard-title">{adminDto?.aggregate.tournament.name || publicDto?.name}</h1></div>
-          <div className={`scoreboard-status scoreboard-status--${match.state}`}><span />{statusLabel}</div>
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <div className={`scoreboard-status scoreboard-status--${match.state}`}><span />{statusLabel}</div>
+            <MosconiLiveStatus
+              startedAt={match.startedAt}
+              completed={isCompleted}
+              canStart={isAdmin && !isCompleted && Boolean(match.entrantAId && match.entrantBId)}
+              onStart={() => applyAdminCommand({ type: match.mosconiMeta ? 'startMosconiMatch' : 'startMatch' })}
+              startLabel={t.tournament.startPhase || 'Start'}
+              liveLabel={t.tournament.live || 'Live'}
+              startedLabel={t.tournament.started || 'Started'}
+              elapsedLabel={t.tournament.elapsed || 'Elapsed'}
+            />
+          </div>
         </header>
         <div className="scoreboard-meta"><span>{match.side.replace('_', ' ')}</span><span>R{match.round} / M{match.position}</span><span>BO{match.bestOf} · {t.tournament.firstTo} {winsNeeded}</span></div>
         <div className="scoreboard-players">

@@ -80,7 +80,35 @@ export function applyMatchCommand(
   const invalidatedMatchIds: string[] = [];
 
   switch (command.type) {
+    case 'startMatch': {
+      if (targetMatch.state === 'completed') {
+        return { error: { code: 'MATCH_NOT_READY', message: 'Cannot start a completed match' } };
+      }
+      if (!targetMatch.entrantAId || !targetMatch.entrantBId) {
+        return { error: { code: 'MATCH_NOT_READY', message: 'Cannot start a match before both entrants are resolved' } };
+      }
+      if (!targetMatch.startedAt) targetMatch.startedAt = new Date().toISOString();
+      break;
+    }
+    case 'startMosconiMatch': {
+      if (!targetMatch.mosconiMeta) {
+        return { error: { code: 'INVALID_INPUT', message: 'Only Mosconi phases can be started' } };
+      }
+      if (targetMatch.state === 'completed') {
+        return { error: { code: 'MATCH_NOT_READY', message: 'Cannot start a completed match' } };
+      }
+      if (!targetMatch.entrantAId || !targetMatch.entrantBId) {
+        return { error: { code: 'MATCH_NOT_READY', message: 'Cannot start a match before both entrants are resolved' } };
+      }
+      if (!targetMatch.startedAt) {
+        targetMatch.startedAt = new Date().toISOString();
+      }
+      break;
+    }
     case 'saveDraftScore': {
+      if (targetMatch.mosconiMeta && !targetMatch.startedAt) {
+        return { error: { code: 'MATCH_NOT_READY', message: 'Start this Mosconi phase before entering a score' } };
+      }
       if (targetMatch.state !== 'ready' && targetMatch.state !== 'draft') {
         return { error: { code: 'MATCH_NOT_READY', message: 'Cannot save draft score for this match' } };
       }
@@ -144,6 +172,9 @@ export function applyMatchCommand(
       break;
     }
     case 'completeResult': {
+      if (targetMatch.mosconiMeta && !targetMatch.startedAt) {
+        return { error: { code: 'MATCH_NOT_READY', message: 'Start this Mosconi phase before entering a score' } };
+      }
       if (targetMatch.state === 'blocked' || !targetMatch.entrantAId || !targetMatch.entrantBId) {
         return { error: { code: 'MATCH_NOT_READY', message: 'Cannot complete a match before both entrants are resolved' } };
       }
@@ -174,6 +205,9 @@ export function applyMatchCommand(
       }
       if (targetMatch.state === 'completed') {
         return { error: { code: 'MATCH_NOT_READY', message: 'Cannot modify a completed match' } };
+      }
+      if (!targetMatch.startedAt) {
+        return { error: { code: 'MATCH_NOT_READY', message: 'Start this Mosconi phase before entering a score' } };
       }
       const subMatches = targetMatch.mosconiMeta.subMatches || [];
       const subMatch = subMatches.find((s) => s.id === command.subMatchId);
@@ -206,6 +240,9 @@ export function applyMatchCommand(
       const clearSub = clearSubMatches.find((s) => s.id === command.subMatchId);
       if (!clearSub) {
         return { error: { code: 'TOURNAMENT_NOT_FOUND', message: `Sub-match ${command.subMatchId} not found` } };
+      }
+      if (!targetMatch.startedAt) {
+        return { error: { code: 'MATCH_NOT_READY', message: 'Start this Mosconi phase before editing a score' } };
       }
 
       // If the parent was completed, we need to re-open it

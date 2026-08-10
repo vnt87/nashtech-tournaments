@@ -253,9 +253,13 @@ describe('Tournament Engines — Phase 2 Fixture Matrix', () => {
       };
 
       const subMatches = matches[0].mosconiMeta?.subMatches!;
+
+      let res = applyMatchCommand(aggregate, matches[0].id, { type: 'startMosconiMatch' });
+      if ('error' in res) throw new Error('start failed');
+      expect(res.aggregate.matches[0].startedAt).toBeTruthy();
       
       // Complete sub-match 1 (Team A wins)
-      let res = applyMatchCommand(aggregate, matches[0].id, { type: 'completeMosconiSubMatch', subMatchId: subMatches[0].id, winner: 'a' });
+      res = applyMatchCommand(res.aggregate, matches[0].id, { type: 'completeMosconiSubMatch', subMatchId: subMatches[0].id, winner: 'a' });
       if ('error' in res) throw new Error('submatch failed');
       expect(res.aggregate.matches[0].state).toBe('draft');
 
@@ -296,11 +300,15 @@ describe('Tournament Engines — Phase 2 Fixture Matrix', () => {
       };
 
       // Match 1: Team A wins 2-0
-      let res = applyMatchCommand(aggregate, matches[0].id, { type: 'completeResult', scoreA: 2, scoreB: 0 });
+      let res = applyMatchCommand(aggregate, matches[0].id, { type: 'startMosconiMatch' });
+      if ('error' in res) throw new Error('start failed');
+      res = applyMatchCommand(res.aggregate, matches[0].id, { type: 'completeResult', scoreA: 2, scoreB: 0 });
       if ('error' in res) throw new Error('match 1 failed');
       expect(res.aggregate.tournament.status).toBe('active');
 
       // Match 2: Team A wins 2-0 -> Team A reaches targetScore (2 points)
+      res = applyMatchCommand(res.aggregate, matches[1].id, { type: 'startMosconiMatch' });
+      if ('error' in res) throw new Error('start failed');
       res = applyMatchCommand(res.aggregate, matches[1].id, { type: 'completeResult', scoreA: 2, scoreB: 0 });
       if ('error' in res) throw new Error('match 2 failed');
       expect(res.aggregate.tournament.status).toBe('completed');
@@ -336,8 +344,11 @@ describe('Tournament Engines — Phase 2 Fixture Matrix', () => {
         matches,
       };
 
+      const started = applyMatchCommand(aggregate, matches[0].id, { type: 'startMosconiMatch' });
+      if ('error' in started) throw new Error('start failed');
+
       // Apply updateMosconiPlayers
-      const res = applyMatchCommand(aggregate, matches[0].id, {
+      const res = applyMatchCommand(started.aggregate, matches[0].id, {
         type: 'updateMosconiPlayers',
         playersA: ['A1_new'],
         playersB: ['B1_new'],
@@ -382,8 +393,11 @@ describe('Tournament Engines — Phase 2 Fixture Matrix', () => {
       };
       const subMatches = matches[0].mosconiMeta?.subMatches!;
 
+      let started = applyMatchCommand(aggregate, matches[0].id, { type: 'startMosconiMatch' });
+      if ('error' in started) throw new Error('start failed');
+
       // Complete one submatch -> state becomes draft
-      let res = applyMatchCommand(aggregate, matches[0].id, { type: 'completeMosconiSubMatch', subMatchId: subMatches[0].id, winner: 'a' });
+      let res = applyMatchCommand(started.aggregate, matches[0].id, { type: 'completeMosconiSubMatch', subMatchId: subMatches[0].id, winner: 'a' });
       if ('error' in res) throw new Error('submatch failed');
       expect(res.aggregate.matches[0].state).toBe('draft');
 
@@ -393,6 +407,54 @@ describe('Tournament Engines — Phase 2 Fixture Matrix', () => {
       expect(res.aggregate.matches[0].state).toBe('ready');
       expect(res.aggregate.matches[0].scoreA).toBe(0);
       expect(res.aggregate.matches[0].scoreB).toBe(0);
+    });
+
+    it('requires a Mosconi phase to be started before score edits and preserves activation when cleared', () => {
+      const matchConfigs = [{ matchType: 'singles' as const, bestOf: 3, playersA: ['A1'], playersB: ['B1'] }];
+      const matches = generateMosconiCupMatches('t-live', entrants, matchConfigs);
+      const aggregate = {
+        tournament: { id: 't-live', name: 'Live Mosconi', format: 'mosconi_cup' as const, entrantType: 'team' as const, status: 'active' as const, defaultBestOf: 3, version: 1, createdAt: '', updatedAt: '' },
+        entrants,
+        matches,
+      };
+
+      const blocked = applyMatchCommand(aggregate, matches[0].id, { type: 'completeResult', scoreA: 2, scoreB: 0 });
+      expect('error' in blocked && blocked.error.code).toBe('MATCH_NOT_READY');
+
+      const draftBlocked = applyMatchCommand(aggregate, matches[0].id, { type: 'saveDraftScore', scoreA: 1, scoreB: 0 });
+      expect('error' in draftBlocked && draftBlocked.error.code).toBe('MATCH_NOT_READY');
+
+      const started = applyMatchCommand(aggregate, matches[0].id, { type: 'startMosconiMatch' });
+      if ('error' in started) throw new Error('start failed');
+      expect(started.aggregate.matches[0].startedAt).toBeTruthy();
+      const startedAgain = applyMatchCommand(started.aggregate, matches[0].id, { type: 'startMosconiMatch' });
+      if ('error' in startedAgain) throw new Error('repeat start failed');
+      expect(startedAgain.aggregate.matches[0].startedAt).toBe(started.aggregate.matches[0].startedAt);
+
+      const completed = applyMatchCommand(startedAgain.aggregate, matches[0].id, { type: 'completeResult', scoreA: 2, scoreB: 0 });
+      if ('error' in completed) throw new Error('completion failed');
+      const cleared = applyMatchCommand(completed.aggregate, matches[0].id, { type: 'clearResult' });
+      if ('error' in cleared) throw new Error('clear failed');
+      expect(cleared.aggregate.matches[0].startedAt).toBe(started.aggregate.matches[0].startedAt);
+      expect(cleared.aggregate.matches[0].state).toBe('ready');
+    });
+
+    it('supports starting a regular match for shared detail-page timing', () => {
+      const generated = generateMosconiCupMatches('t-regular-start', entrants, [{ matchType: 'singles' as const, bestOf: 3, playersA: ['A1'], playersB: ['B1'] }]);
+      const regularMatch = {
+        ...generated[0],
+        side: 'winners' as const,
+        mosconiMeta: undefined,
+      };
+      const aggregate = {
+        tournament: { id: 't-regular-start', name: 'Regular', format: 'single_elimination' as const, entrantType: 'individual' as const, status: 'active' as const, defaultBestOf: 3, version: 1, createdAt: '', updatedAt: '' },
+        entrants: [teamA, teamB],
+        matches: [regularMatch],
+      };
+
+      const result = applyMatchCommand(aggregate, regularMatch.id, { type: 'startMatch' });
+      if ('error' in result) throw new Error('regular match start failed');
+      expect(result.aggregate.matches[0].startedAt).toBeTruthy();
     });
   });
 });

@@ -16,6 +16,9 @@ interface MatchCardProps {
   onSaveDraft?: (matchId: string, scoreA: number | null, scoreB: number | null) => void;
   onUpdateNote?: (matchId: string, note: string | null) => void;
   onOverrideBestOf?: (matchId: string, bestOf: number) => void;
+  pendingInvalidation?: { invalidatedCount: number } | null;
+  onConfirmPendingInvalidation?: () => void;
+  onCancelPendingInvalidation?: () => void;
   detailHref?: string;
   shareHref?: string;
   matchNumber?: number;
@@ -30,6 +33,9 @@ export function MatchCard({
   onClearResult,
   onUpdateNote,
   onOverrideBestOf,
+  pendingInvalidation,
+  onConfirmPendingInvalidation,
+  onCancelPendingInvalidation,
   detailHref,
   shareHref,
   matchNumber,
@@ -128,9 +134,6 @@ export function MatchCard({
   const handleClear = () => {
     if (onClearResult) {
       onClearResult(match.id);
-      setScoreA(0);
-      setScoreB(0);
-      setIsEditing(false);
     }
   };
 
@@ -345,6 +348,28 @@ export function MatchCard({
                   className="text-slate-500 hover:underline ml-auto"
                 >
                   {t.tournament.cancel}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {pendingInvalidation && (
+            <div className="space-y-2 border border-red-200 bg-red-50 p-2 text-[11px] text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200" role="alert">
+              <p>{t.tournament.confirmInvalidationMessage.replace('{count}', pendingInvalidation.invalidatedCount.toString())}</p>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={onCancelPendingInvalidation}
+                  className="min-h-9 px-2.5 py-1 font-medium text-slate-600 hover:bg-white/70 dark:text-slate-300 dark:hover:bg-slate-900/50"
+                >
+                  {t.tournament.cancel}
+                </button>
+                <button
+                  type="button"
+                  onClick={onConfirmPendingInvalidation}
+                  className="min-h-9 bg-red-600 px-2.5 py-1 font-semibold text-white hover:bg-red-700"
+                >
+                  {t.tournament.confirmInvalidationProceed}
                 </button>
               </div>
             </div>

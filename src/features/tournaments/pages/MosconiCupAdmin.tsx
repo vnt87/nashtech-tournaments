@@ -1,9 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertCircle, Check, ChevronDown, ChevronUp, Loader2, Trophy, X } from 'lucide-react';
 import { useLanguage } from '../../../contexts/LanguageContext';
 import { AdminTournamentDto, MatchCommand } from '../../../../shared/tournaments/contracts';
 import { Match, MosconiMatchType, MosconiSubMatch } from '../../../../shared/tournaments/types';
 import { updateMatch } from '../api/client';
+import { MosconiLightboard } from '../components/MosconiLightboard';
+import { MosconiLiveStatus } from '../components/MosconiLiveStatus';
+import { DigitalScore } from '../components/DigitalScore';
 
 interface MosconiCupAdminProps {
   data: AdminTournamentDto;
@@ -46,6 +49,7 @@ function matchTypeBadgeClasses(type: MosconiMatchType) {
 
 export function MosconiCupAdmin({ data, adminToken, version, onRefresh }: MosconiCupAdminProps) {
   const { t } = useLanguage();
+  const [expandedMatchIds, setExpandedMatchIds] = useState<Set<string>>(() => new Set());
   const { teamA, teamB, scoreA, scoreB } = getTeamScores(data);
   const config = data.aggregate.tournament.mosconiConfig;
   const targetScore = config?.targetScore || 5;
@@ -54,28 +58,33 @@ export function MosconiCupAdmin({ data, adminToken, version, onRefresh }: Moscon
 
   return (
     <div className="space-y-6">
+      <MosconiLightboard
+        name={data.aggregate.tournament.name}
+        scoreText={`${teamA?.name || 'Team A'} ${scoreA} - ${scoreB} ${teamB?.name || 'Team B'}`}
+        live={data.aggregate.matches.some((match) => Boolean(match.startedAt) && match.state !== 'completed')}
+      />
       {/* Scoreboard Header */}
-      <div className="relative overflow-hidden border border-slate-800 bg-slate-950 text-white shadow-xl">
-        <div className="absolute inset-0 bg-gradient-to-r from-blue-600/10 via-transparent to-amber-600/10" />
+      <div className="relative overflow-hidden border border-slate-300 bg-white text-slate-950 shadow-xl dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+        <div className="absolute inset-0 bg-gradient-to-r from-blue-100/70 via-transparent to-amber-100/70 dark:from-blue-600/10 dark:to-amber-600/10" />
         <div className="relative px-6 py-8">
           {/* Score display */}
           <div className="flex items-center justify-center gap-6 sm:gap-12">
             <div className="flex-1 text-right">
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-300">{teamA?.name || 'Team A'}</p>
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-700 dark:text-blue-300">{teamA?.name || 'Team A'}</p>
               <p className="mt-1 text-5xl font-black tabular-nums sm:text-7xl">{scoreA}</p>
             </div>
             <div className="flex flex-col items-center gap-1">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">vs</span>
-              <span className="text-[10px] font-medium text-slate-500">{(t.tournament.pointsToWin || 'First to {target}').replace('{target}', targetScore.toString())}</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-500">vs</span>
+              <span className="text-[10px] font-medium text-slate-500 dark:text-slate-500">{(t.tournament.pointsToWin || 'First to {target}').replace('{target}', targetScore.toString())}</span>
             </div>
             <div className="flex-1">
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-300">{teamB?.name || 'Team B'}</p>
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-700 dark:text-amber-300">{teamB?.name || 'Team B'}</p>
               <p className="mt-1 text-5xl font-black tabular-nums sm:text-7xl">{scoreB}</p>
             </div>
           </div>
 
           {/* Progress bar */}
-          <div className="mx-auto mt-6 flex h-2 max-w-md overflow-hidden bg-slate-800">
+          <div className="mx-auto mt-6 flex h-2 max-w-md overflow-hidden bg-slate-200 dark:bg-slate-800">
             <div className="bg-blue-500 transition-all duration-500" style={{ width: `${(scoreA / targetScore) * 100}%` }} />
             <div className="flex-1" />
             <div className="bg-amber-500 transition-all duration-500" style={{ width: `${(scoreB / targetScore) * 100}%` }} />
@@ -105,6 +114,12 @@ export function MosconiCupAdmin({ data, adminToken, version, onRefresh }: Moscon
             onRefresh={onRefresh}
             isComplete={isComplete}
             t={t}
+            expanded={expandedMatchIds.has(match.id)}
+            setExpanded={(expanded) => setExpandedMatchIds((current) => {
+              const next = new Set(current);
+              if (expanded) next.add(match.id); else next.delete(match.id);
+              return next;
+            })}
           />
         ))}
       </div>
@@ -112,7 +127,7 @@ export function MosconiCupAdmin({ data, adminToken, version, onRefresh }: Moscon
   );
 }
 
-function MatchRow({ match, index, teamAName, teamBName, adminToken, version, onRefresh, isComplete, t }: {
+function MatchRow({ match, index, teamAName, teamBName, adminToken, version, onRefresh, isComplete, t, expanded, setExpanded }: {
   match: Match;
   index: number;
   teamAName: string;
@@ -122,17 +137,26 @@ function MatchRow({ match, index, teamAName, teamBName, adminToken, version, onR
   onRefresh: () => void;
   isComplete: boolean;
   t: any;
+  expanded: boolean;
+  setExpanded: (expanded: boolean) => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [scoreA, setScoreA] = useState(match.scoreA ?? 0);
+  const [scoreB, setScoreB] = useState(match.scoreB ?? 0);
 
   const meta = match.mosconiMeta;
   if (!meta) return null;
 
   const isTeamBattle = meta.matchType === 'team_battle';
   const isMatchCompleted = match.state === 'completed';
-  const canScore = !isComplete && !isMatchCompleted;
+  const isLive = Boolean(match.startedAt) && !isMatchCompleted;
+  const canScore = !isComplete && !isMatchCompleted && Boolean(match.startedAt);
+
+  useEffect(() => {
+    setScoreA(match.scoreA ?? 0);
+    setScoreB(match.scoreB ?? 0);
+  }, [match.scoreA, match.scoreB]);
 
   const sendCommand = async (command: MatchCommand) => {
     setLoading(true);
@@ -151,10 +175,31 @@ function MatchRow({ match, index, teamAName, teamBName, adminToken, version, onR
 
   const winsNeeded = isTeamBattle ? 0 : Math.floor(match.bestOf / 2) + 1;
 
+  const changeScore = async (side: 'A' | 'B', delta: number) => {
+    if (!canScore || loading) return;
+    const nextA = side === 'A' ? Math.max(0, Math.min(winsNeeded, scoreA + delta)) : scoreA;
+    const nextB = side === 'B' ? Math.max(0, Math.min(winsNeeded, scoreB + delta)) : scoreB;
+    if (nextA === scoreA && nextB === scoreB) return;
+    setLoading(true);
+    const res = await updateMatch(adminToken, match.id, {
+      expectedVersion: version,
+      command: { type: 'saveDraftScore', scoreA: nextA, scoreB: nextB },
+    });
+    setLoading(false);
+    if ('error' in res) {
+      setError(res.error.message);
+      if (res.error.code === 'STALE_VERSION') onRefresh();
+    } else {
+      setScoreA(nextA);
+      setScoreB(nextB);
+      onRefresh();
+    }
+  };
+
   return (
-    <div className={`border transition ${isMatchCompleted ? 'border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-900/50' : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900'}`}>
+    <div className={`border transition ${match.startedAt && !isMatchCompleted ? 'border-red-300 bg-red-50/40 shadow-sm dark:border-red-900/70 dark:bg-red-950/20' : isMatchCompleted ? 'border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-900/50' : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900'}`}>
       {/* Match header */}
-      <div className="flex items-center gap-3 px-4 py-3">
+      <div className="flex flex-wrap items-center gap-3 px-4 py-3">
         <span className="flex h-7 w-7 shrink-0 items-center justify-center text-xs font-bold text-slate-400">{index + 1}</span>
         <span className={`px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${matchTypeBadgeClasses(meta.matchType)}`}>
           {matchTypeLabel(meta.matchType, t)}
@@ -165,6 +210,17 @@ function MatchRow({ match, index, teamAName, teamBName, adminToken, version, onR
         )}
 
         <div className="flex-1" />
+
+        <MosconiLiveStatus
+          startedAt={match.startedAt}
+          completed={isMatchCompleted}
+          canStart={!isComplete && !isMatchCompleted && Boolean(match.entrantAId && match.entrantBId)}
+          onStart={() => sendCommand({ type: 'startMosconiMatch' })}
+          startLabel={t.tournament.startPhase || 'Start'}
+          liveLabel={t.tournament.live || 'Live'}
+          startedLabel={t.tournament.started || 'Started'}
+          elapsedLabel={t.tournament.elapsed || 'Elapsed'}
+        />
 
         {/* Score display */}
         {(match.scoreA !== null || match.scoreB !== null) && (
@@ -181,7 +237,7 @@ function MatchRow({ match, index, teamAName, teamBName, adminToken, version, onR
 
         {/* Expand button for team battle */}
         {isTeamBattle && (
-          <button type="button" onClick={() => setExpanded(!expanded)} className="rounded p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <button type="button" onClick={() => setExpanded(!expanded)} aria-label={t.tournament.matchListLabel || 'Match Schedule'} aria-expanded={expanded} className="min-h-11 min-w-11 rounded p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
             {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
           </button>
         )}
@@ -189,38 +245,52 @@ function MatchRow({ match, index, teamAName, teamBName, adminToken, version, onR
 
       {/* Player assignments */}
       {!isTeamBattle && (
-        <div className="flex items-center gap-2 border-t border-slate-100 px-4 py-2 text-xs text-slate-500 dark:border-slate-800">
-          <span className="text-blue-600">{meta.playersA.join(' & ')}</span>
+        <div className={`flex flex-wrap items-center gap-2 border-t border-slate-100 px-4 py-3 text-xs dark:border-slate-800 ${match.startedAt && !isMatchCompleted ? 'text-sm font-bold' : 'text-slate-500'}`}>
+          <span className="max-w-full break-words text-blue-600">{meta.playersA.join(' & ')}</span>
           <span>vs</span>
-          <span className="text-amber-600">{meta.playersB.join(' & ')}</span>
+          <span className="max-w-full break-words text-amber-600">{meta.playersB.join(' & ')}</span>
         </div>
       )}
 
-      {/* Scoring for non-team-battle matches */}
-      {!isTeamBattle && canScore && (
-        <div className="flex items-center gap-2 border-t border-slate-100 px-4 py-2 dark:border-slate-800">
-          {Array.from({ length: winsNeeded }, (_, i) => i).map((score) => (
-            <button
-              key={`a-${score}`}
-              type="button"
-              onClick={() => sendCommand({ type: 'completeResult', scoreA: winsNeeded, scoreB: score })}
-              disabled={loading}
-              className="rounded border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-700 hover:bg-blue-100 disabled:opacity-50 dark:border-blue-800 dark:bg-blue-950/30 dark:text-blue-300"
-            >
-              {winsNeeded}-{score} {teamAName}
-            </button>
-          ))}
-          {Array.from({ length: winsNeeded }, (_, i) => i).map((score) => (
-            <button
-              key={`b-${score}`}
-              type="button"
-              onClick={() => sendCommand({ type: 'completeResult', scoreA: score, scoreB: winsNeeded })}
-              disabled={loading}
-              className="rounded border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-700 hover:bg-amber-100 disabled:opacity-50 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300"
-            >
-              {score}-{winsNeeded} {teamBName}
-            </button>
-          ))}
+      {!isTeamBattle && !match.startedAt && !isMatchCompleted && (
+        <p className="border-t border-slate-100 px-4 py-2 text-[10px] font-medium text-slate-500 dark:border-slate-800 dark:text-slate-400">
+          {t.tournament.startPhaseHint || 'Start this phase to enable score entry.'}
+        </p>
+      )}
+
+      {/* Incremental scoring for individual Mosconi phases */}
+      {!isTeamBattle && (
+        <div className={`mosconi-inline-scoreboard border-t border-slate-100 px-4 py-4 dark:border-slate-800 ${isLive ? 'mosconi-inline-scoreboard--live' : 'mosconi-inline-scoreboard--subtle'}`}>
+          {isLive ? (
+            <>
+              <div className="mosconi-inline-scoreboard__players">
+                <div className="mosconi-inline-scoreboard__player mosconi-inline-scoreboard__player--a">
+                  <span>{meta.playersA.join(' & ')}</span>
+                  <DigitalScore value={scoreA} label={teamAName} accent="home" />
+                  {canScore && <div className="scoreboard-controls"><button type="button" onClick={() => changeScore('A', -1)} disabled={loading || scoreA === 0} aria-label={`${t.tournament.decreaseScore} ${teamAName}`}><ChevronDown size={22} /></button><button type="button" onClick={() => changeScore('A', 1)} disabled={loading || scoreA >= winsNeeded} aria-label={`${t.tournament.increaseScore} ${teamAName}`}><ChevronUp size={22} /></button></div>}
+                </div>
+                <div className="mosconi-inline-scoreboard__versus" aria-hidden="true">VS</div>
+                <div className="mosconi-inline-scoreboard__player mosconi-inline-scoreboard__player--b">
+                  <span>{meta.playersB.join(' & ')}</span>
+                  <DigitalScore value={scoreB} label={teamBName} accent="away" />
+                  {canScore && <div className="scoreboard-controls"><button type="button" onClick={() => changeScore('B', -1)} disabled={loading || scoreB === 0} aria-label={`${t.tournament.decreaseScore} ${teamBName}`}><ChevronDown size={22} /></button><button type="button" onClick={() => changeScore('B', 1)} disabled={loading || scoreB >= winsNeeded} aria-label={`${t.tournament.increaseScore} ${teamBName}`}><ChevronUp size={22} /></button></div>}
+                </div>
+              </div>
+              {canScore && (
+                <div className="mt-4 flex justify-center">
+                  <button type="button" disabled={loading || (scoreA !== winsNeeded && scoreB !== winsNeeded)} onClick={() => sendCommand({ type: 'completeResult', scoreA, scoreB })} className="score-button score-button--confirm">
+                    {t.tournament.saveResult}
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="mosconi-inline-scoreboard__summary">
+              <span>{meta.playersA.join(' & ')}</span>
+              <strong>{scoreA} - {scoreB}</strong>
+              <span>{meta.playersB.join(' & ')}</span>
+            </div>
+          )}
         </div>
       )}
 
